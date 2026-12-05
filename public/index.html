@@ -234,13 +234,20 @@ async function api(path, opts = {}) {
   });
   const body = await res.json().catch(() => ({}));
   if (res.status === 401) {
-    const k = prompt("請輸入網站密鑰");
-    if (k) { setKey(k.trim()); return api(path, opts); }
+    // Netlify 登入過期：請求在進到程式前就被擋（回應不是我們的 JSON），重新整理就會跳到登入頁
+    if (body.error !== "需要登入") { showRelogin(); throw new Error("登入已過期"); }
+    if (body.needKey) {
+      const k = prompt("請輸入網站密鑰");
+      if (k) { setKey(k.trim()); return api(path, opts); }
+    }
   }
   if (!res.ok) throw new Error(body.error || "連線失敗（" + res.status + "）");
   return body;
 }
 
+function showRelogin() {
+  $("#list").innerHTML = `<div class="empty"><div class="big">🔐</div><p>登入已過期</p><p style="font-size:13px">為了保護你的資料，需要重新登入 Netlify</p><p><button class="btn primary" onclick="location.href='/?login=' + Date.now()">重新登入</button></p></div>`;
+}
 function toast(msg, ms = 2600) {
   const t = $("#toast"); t.textContent = msg; t.classList.add("show");
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), ms);
@@ -263,7 +270,7 @@ async function load() {
     DATA = await api("state");
     render();
   } catch (e) {
-    $("#list").innerHTML = `<div class="empty"><div class="big">😵</div>${esc(e.message)}</div>`;
+    if (e.message !== "登入已過期") $("#list").innerHTML = `<div class="empty"><div class="big">😵</div>${esc(e.message)}</div>`;
   }
 }
 
