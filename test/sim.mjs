@@ -86,7 +86,7 @@ const notes = (mf) => mf.calls.filter((c) => c.url.startsWith("https://ntfy.sh")
   const mf = mockFetch({ tpEmpty: true }); const t = mk(memStore(), mf);
   const r = await t.addRoute({ dest: "REK", months: 6 });
   const res = await t.runRoute(r.id, { manual: true });
-  assert.equal(res.state.lastGoogle.p, 25000); assert.equal(res.state.lastGoogle.how, "Google 彈性日期");
+  assert.equal(res.state.lastGoogle.p, 4200); assert.equal(res.state.lastGoogle.d, "2027-02-10"); assert.ok(mf.calls.some((c) => c.url.includes("google_travel_explore")));
   console.log("empty scan log:", res.log);
 }
 
@@ -172,7 +172,7 @@ console.log("FALLBACK OK");
   assert.deepEqual(r.airlines, ["CX", "NZ"]);
   const res = await t.runRoute(r.id, { manual: true });
   console.log("explore log:", res.log);
-  assert.equal(res.state.lastGoogle.p, 25000); assert.equal(res.state.lastGoogle.how, "Google 彈性日期");
+  assert.equal(res.state.lastGoogle.p, 4200); assert.equal(res.state.lastGoogle.d, "2027-02-10"); assert.ok(mf.calls.some((c) => c.url.includes("google_travel_explore")));
   const ex = new URL(mf.calls.find((c) => c.url.includes("google_travel_explore")).url);
   assert.equal(ex.searchParams.get("include_airlines"), "CX,NZ"); assert.equal(ex.searchParams.get("travel_duration"), "3");
   // 同一天排程不再重複用彈性日期

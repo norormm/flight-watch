@@ -50,7 +50,7 @@
   .price-meta{font-size:14px;color:var(--ink);margin-top:8px;line-height:1.5}
   .price-meta .m{color:var(--muted)}
   .lvl{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px;margin-left:6px;vertical-align:2px}
-  .lvl.low{background:var(--good-soft);color:var(--good)} .lvl.typical{background:var(--sky-soft);color:var(--sky)} .lvl.high{background:var(--accent-soft);color:var(--accent)}
+  .lvl.very_low{background:var(--accent);color:#fff} .lvl.low{background:var(--good-soft);color:var(--good)} .lvl.typical{background:var(--sky-soft);color:var(--sky)} .lvl.high{background:var(--accent-soft);color:var(--accent)}
   .book{flex:none;text-decoration:none;background:var(--ink);color:#fff;font-weight:700;font-size:14px;padding:11px 16px;border-radius:12px}
   .bagline{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
   .bagline span{font-size:12px;padding:4px 9px;border-radius:8px;background:var(--bg);color:var(--ink)}
@@ -164,7 +164,7 @@
   </div>
   <div id="addCustom" class="row" style="margin-top:10px" hidden><input type="date" id="addFrom"><span style="flex:none">到</span><input type="date" id="addTo"></div>
   <label class="toggle"><input type="checkbox" id="direct"> 只要直飛</label>
-  <label class="toggle"><input type="checkbox" id="needBag"> 需要託運行李（只比含託運的票）</label>
+  <label class="toggle"><input type="checkbox" id="needBag"> 需要託運行李（排除廉航和標明託運另計的票）</label>
   <label class="f">指定航空公司（選填，可選多家）</label>
   <div class="search"><input type="text" id="airQ" placeholder="輸入航空公司，例如：長榮、星宇、BR" autocomplete="off"><div class="sugg" id="airSugg"></div></div>
   <div class="air-picked" id="airPicked"></div>
@@ -207,7 +207,7 @@
   <label class="f">指定航空公司（留空代表全部）</label>
   <div class="search"><input type="text" id="editAirQ" placeholder="輸入航空公司，例如：長榮、星宇" autocomplete="off"><div class="sugg" id="editAirSugg"></div></div>
   <div class="air-picked" id="editAirPicked"></div>
-  <label class="toggle"><input type="checkbox" id="editNeedBag"> 需要託運行李（只比含託運的票）</label>
+  <label class="toggle"><input type="checkbox" id="editNeedBag"> 需要託運行李（排除廉航和標明託運另計的票）</label>
   <label class="toggle"><input type="checkbox" id="editActive"> 自動追蹤中</label>
   <div class="actions">
     <button type="button" class="btn ghost" id="editDelete" style="color:var(--accent)">刪除航線</button>
@@ -270,7 +270,7 @@ function ago(iso) {
   const h = Math.round(m / 60); if (h < 24) return `${h} 小時前檢查`;
   return `${Math.round(h / 24)} 天前檢查`;
 }
-const LVL = { low: "偏低", typical: "一般", high: "偏高" };
+const LVL = { very_low: "超低 🔥", low: "偏低", typical: "一般", high: "偏高" };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 async function load() {
@@ -387,11 +387,11 @@ function bagHtml(g) {
   if (g.bagPrices && g.bagPrices.length) {
     g.bagPrices.forEach((x) => chips.push(`<span class="${/免費/.test(x) ? "ok" : /NT\$|不含/.test(x) ? "fee" : ""}">🧳 ${esc(x)}</span>`));
   } else if (g.bag) {
-    const lab = { included: ["ok", "含"], fee: ["fee", "需付費"], unknown: ["", "未標示"] };
-    const c = lab[g.bag.carry] || lab.unknown, k = lab[g.bag.checked] || lab.unknown;
-    chips.push(`<span class="${c[0]}">隨身行李：${c[1]}</span>`, `<span class="${k[0]}">託運行李：${k[1]}</span>`);
-  } else if (g.how === "Google 彈性日期") {
-    chips.push(`<span>行李資訊：彈性日期搜尋沒有提供，訂票頁可查看</span>`);
+    // 只顯示有把握的資訊；Google 沒標示又無法推估的就不顯示
+    if (g.bag.carry === "included") chips.push(`<span class="ok">隨身行李：含</span>`);
+    if (g.bag.carry === "fee") chips.push(`<span class="fee">隨身行李：需付費</span>`);
+    const k = { included: ["ok", "託運行李：含"], fee: ["fee", "託運行李：需另外付費"], included_likely: ["ok", "託運：傳統航空，通常含"], fee_likely: ["fee", "託運：廉航，通常要另外加購"] }[g.bag.checked];
+    if (k) chips.push(`<span class="${k[0]}">${k[1]}</span>`);
   }
   if (g.bagNote) chips.push(`<span class="fee">${esc(g.bagNote)}</span>`);
   return chips.length ? `<div class="bagline">${chips.join("")}</div>` : "";
