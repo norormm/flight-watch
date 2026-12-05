@@ -208,3 +208,36 @@ console.log("FALLBACK OK");
   assert.ok(res5.state.lastGoogle, "routine check still runs"); console.log("routine ok:", res5.log);
 }
 console.log("ROUND2 OK");
+
+// 10. 自訂日期區間
+{
+  clock = new Date("2026-12-05T07:00:00Z");
+  const mf = mockFetch(); const t = mk(memStore(), mf);
+  const r = await t.addRoute({ dest: "PUS", dateFrom: "2027-02-01", dateTo: "2027-02-20" });
+  const res = await t.runRoute(r.id, { manual: true });
+  assert.ok(res.state.lastScan.byDate.length > 0);
+  assert.ok(res.state.lastScan.byDate.every((x) => x.date >= "2027-02-01" && x.date <= "2027-02-20"), "window respected");
+  const tpMonths = new Set(mf.calls.filter((c) => c.url.includes("travelpayouts")).map((c) => new URL(c.url).searchParams.get("departure_at")));
+  assert.deepEqual([...tpMonths], ["2027-02"]);
+  assert.ok(res.state.lastGoogle.d >= "2027-02-01");
+  // 改設定 → 重置紀錄
+  const u = await t.updateRoute(r.id, { dateFrom: null, dateTo: null, months: 3 });
+  assert.equal(u.reset, true); assert.equal(u.dateFrom, null);
+  assert.equal((await t.getState(r.id)).lowGoogle, undefined);
+  const u2 = await t.updateRoute(r.id, { target: 3000 });
+  assert.equal(u2.reset, false);
+  await assert.rejects(() => t.addRoute({ dest: "PUS", dateFrom: "2027-03-01", dateTo: "2027-02-01" }), /之後/);
+  // 稀疏航線：彈性日期 month 參數 / 區間外結果被擋
+  const mf2 = mockFetch({ tpEmpty: true }); const t2 = mk(memStore(), mf2);
+  const r2 = await t2.addRoute({ dest: "AKL", trip: "round", stayMin: 12, stayMax: 16, dateFrom: "2027-03-01", dateTo: "2027-03-31" });
+  const res2 = await t2.runRoute(r2.id, { manual: true });
+  const ex = new URL(mf2.calls.find((c) => c.url.includes("google_travel_explore")).url);
+  assert.equal(ex.searchParams.get("month"), "3");
+  console.log("window explore log:", res2.log);
+  assert.ok(res2.state.lastGoogle.d >= "2027-03-01" && res2.state.lastGoogle.d <= "2027-03-31");
+  // 過期區間
+  const r3 = await t2.addRoute({ dest: "PUS", dateFrom: "2026-11-01", dateTo: "2026-11-30" });
+  const res3 = await t2.runRoute(r3.id, { manual: true });
+  console.log("expired:", res3.log);
+}
+console.log("WINDOW OK");

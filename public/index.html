@@ -89,9 +89,9 @@
   .chips{display:flex;flex-wrap:wrap;gap:8px}
   .chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 13px;font-size:14px;cursor:pointer;font-family:inherit;color:var(--ink)}
   .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-  input[type=text],input[type=number]{width:100%;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;font-family:inherit;color:var(--ink)}
+  input[type=text],input[type=number],input[type=date]{width:100%;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;font-family:inherit;color:var(--ink)}
   .row{display:flex;gap:10px;align-items:center}
-  .row>*{flex:1}
+  .row>*{flex:1;min-width:0}
   .search{position:relative}
   .sugg{margin-top:6px;border-radius:14px;background:#fff;border:1px solid var(--line);overflow:hidden;max-height:300px;overflow-y:auto}
   .sugg:empty{display:none}
@@ -156,7 +156,9 @@
     <button type="button" class="chip" data-v="3">未來 3 個月</button>
     <button type="button" class="chip on" data-v="6">未來 6 個月</button>
     <button type="button" class="chip" data-v="12">未來 12 個月</button>
+    <button type="button" class="chip" data-v="custom">自訂日期</button>
   </div>
+  <div id="addCustom" class="row" style="margin-top:10px" hidden><input type="date" id="addFrom"><span style="flex:none">到</span><input type="date" id="addTo"></div>
   <label class="toggle"><input type="checkbox" id="direct"> 只要直飛</label>
   <label class="f">指定航空公司（選填，可選多家）</label>
   <div class="search"><input type="text" id="airQ" placeholder="輸入航空公司，例如：長榮、星宇、BR" autocomplete="off"><div class="sugg" id="airSugg"></div></div>
@@ -182,6 +184,19 @@
 
 <dialog id="editDlg"><div class="sheet">
   <h2 id="editTitle">航線設定</h2>
+  <label class="f">出發日期範圍</label>
+  <div class="chips" id="editMonthChips">
+    <button type="button" class="chip" data-v="3">未來 3 個月</button>
+    <button type="button" class="chip" data-v="6">未來 6 個月</button>
+    <button type="button" class="chip" data-v="12">未來 12 個月</button>
+    <button type="button" class="chip" data-v="custom">自訂日期</button>
+  </div>
+  <div id="editCustom" class="row" style="margin-top:10px" hidden><input type="date" id="editFrom"><span style="flex:none">到</span><input type="date" id="editTo"></div>
+  <div id="editStayBox" hidden>
+    <label class="f">停留天數</label>
+    <div class="row"><input type="number" id="editStayMin" min="1" max="60" inputmode="numeric"><span style="flex:none">到</span><input type="number" id="editStayMax" min="1" max="60" inputmode="numeric"><span style="flex:none">天</span></div>
+  </div>
+  <div class="hint">改了日期、天數或航空公司，會從頭重新記錄歷史最低價。</div>
   <label class="f">目標價（留空代表不設）</label>
   <input type="number" id="editTarget" inputmode="numeric">
   <label class="f">指定航空公司（留空代表全部）</label>
@@ -271,7 +286,7 @@ function routeCard(r, s) {
   const low = s.lowGoogle;
   const scanBest = s.lastScan && s.lastScan.byDate && s.lastScan.byDate.length
     ? [...s.lastScan.byDate].sort((a, b) => a.price - b.price)[0] : null;
-  const tags = [r.trip === "round" ? `來回 ${r.stayMin}–${r.stayMax} 天` : "單程", `未來 ${r.months} 個月`];
+  const tags = [r.trip === "round" ? `來回 ${r.stayMin}–${r.stayMax} 天` : "單程", r.dateFrom ? `${md(r.dateFrom)}–${md(r.dateTo)} 出發` : `未來 ${r.months} 個月`];
   if (r.direct) tags.push("只看直飛");
   if (r.airlines && r.airlines.length) tags.push(r.airlines.map(airName).join("、"));
   if (r.target) tags.push(`目標 NT$${fmt(r.target)}`);
@@ -348,8 +363,8 @@ function stripHtml(r, s) {
   const list = s.lastScan && s.lastScan.byDate;
   if (!list || !list.length) return "";
   const map = new Map(list.map((x) => [x.date, x]));
-  const start = DATA.today;
-  const days = r.months * 31;
+  const start = r.dateFrom && r.dateFrom > DATA.today ? (() => { const d = new Date(r.dateFrom + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })() : DATA.today;
+  const days = r.dateTo ? Math.max(1, Math.round((new Date(r.dateTo) - new Date(start)) / 86400000)) : r.months * 31;
   const prices = list.map((x) => x.price);
   const min = Math.min(...prices), max = Math.max(...prices);
   const sorted = [...list].sort((a, b) => a.price - b.price);
@@ -430,7 +445,7 @@ $("#addBtn").onclick = () => {
   $("#addDlg").showModal();
 };
 bindChips($("#tripChips"), "trip", () => { $("#stayBox").hidden = form.trip !== "round"; });
-bindChips($("#monthChips"), "months");
+bindChips($("#monthChips"), "months", () => { $("#addCustom").hidden = form.months !== "custom"; });
 // ---------- 目的地搜尋 ----------
 const byName = Object.fromEntries(PLACES.map((p) => [p[0], p]));
 const toDest = (p) => ({ name: p[0], tp: p[1], gf: p[2], country: p[4] });
@@ -506,7 +521,9 @@ $("#addForm").onsubmit = async (ev) => {
   const body = {
     origin: form.origin, dest: { name: form.destObj.name.replace(/（.*）$/, ""), tp: form.destObj.tp, gf: form.destObj.gf }, airlines: addAir.list,
     trip: form.trip, stayMin: $("#stayMin").value, stayMax: $("#stayMax").value,
-    months: form.months, direct: $("#direct").checked, target: $("#target").value || null,
+    months: form.months === "custom" ? 6 : form.months,
+    dateFrom: form.months === "custom" ? $("#addFrom").value || "x" : null,
+    dateTo: form.months === "custom" ? $("#addTo").value || "x" : null, direct: $("#direct").checked, target: $("#target").value || null,
   };
   const b = $("#addSubmit"); b.disabled = true; b.innerHTML = '<span class="spin">⟳</span> 第一次檢查中…';
   try {
@@ -545,18 +562,36 @@ const editAir = airPicker("#editAirQ", "#editAirSugg", "#editAirPicked");
 
 // ---------- 航線設定 ----------
 let editing = null;
+$("#editMonthChips").querySelectorAll(".chip").forEach((c) => c.onclick = () => {
+  editing.mode = c.dataset.v;
+  $("#editMonthChips").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c));
+  $("#editCustom").hidden = editing.mode !== "custom";
+});
 function openEdit(r) {
-  editing = r;
+  editing = { ...r };
   $("#editTitle").textContent = `${r.origin.name} → ${r.dest.name}`;
   $("#editTarget").value = r.target || "";
   $("#editActive").checked = r.active !== false;
   editAir.set(r.airlines || []);
+  editing.mode = r.dateFrom ? "custom" : String(r.months);
+  $("#editMonthChips").querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c.dataset.v === editing.mode));
+  $("#editCustom").hidden = editing.mode !== "custom";
+  $("#editFrom").value = r.dateFrom || ""; $("#editTo").value = r.dateTo || "";
+  $("#editStayBox").hidden = r.trip !== "round";
+  $("#editStayMin").value = r.stayMin; $("#editStayMax").value = r.stayMax;
   $("#editDlg").showModal();
 }
 $("#editSave").onclick = async () => {
   try {
-    await api(`routes/${editing.id}`, { method: "PATCH", body: JSON.stringify({ target: $("#editTarget").value || null, active: $("#editActive").checked, airlines: editAir.list }) });
-    $("#editDlg").close(); toast("已儲存"); load();
+    const res = await api(`routes/${editing.id}`, { method: "PATCH", body: JSON.stringify({
+      target: $("#editTarget").value || null, active: $("#editActive").checked, airlines: editAir.list,
+      months: editing.mode === "custom" ? editing.months : +editing.mode,
+      dateFrom: editing.mode === "custom" ? $("#editFrom").value || "x" : null,
+      dateTo: editing.mode === "custom" ? $("#editTo").value || "x" : null,
+      stayMin: $("#editStayMin").value, stayMax: $("#editStayMax").value,
+    }) });
+    $("#editDlg").close(); toast(res.reset ? "已儲存，下次檢查會重新記錄價格" : "已儲存"); load();
+    if (res.reset) api(`routes/${editing.id}/run`, { method: "POST" }).then(load).catch(() => {});
   } catch (e) { toast(e.message); }
 };
 $("#editDelete").onclick = async () => {
