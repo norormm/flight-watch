@@ -323,7 +323,7 @@ function routeCard(r, s) {
       <div class="price-row">
         <div>
           <div class="price"><small>NT$</small>${fmt(g.p)}${g.level ? `<span class="lvl ${g.level}">${LVL[g.level] || g.level}</span>` : ""}</div>
-          <div class="price-meta">${dateLabel(g.d, g.r)}${meta ? `<br><span class="m">${esc(meta)}</span>` : ""}${g.typical ? `<br><span class="m">這天的一般價 NT$${fmt(g.typical[0])}–${fmt(g.typical[1])}</span>` : ""}</div>
+          <div class="price-meta">${dateLabel(g.d, g.r)}${meta ? `<br><span class="m">${esc(meta)}</span>` : ""}${g.typical ? `<br><span class="m">這天的一般價 NT$${fmt(g.typical[0])}–${fmt(g.typical[1])}</span>` : ""}${g.cheapestAny ? `<br><span class="m">同一天最便宜的是 NT$${fmt(g.cheapestAny.p)}（${esc(g.cheapestAny.airline)}，託運要另外加購），含託運多 NT$${fmt(g.p - g.cheapestAny.p)}</span>` : ""}</div>
         </div>
         <a class="book" href="${esc(g.url)}" target="_blank" rel="noopener">去訂票</a>
       </div>${bagHtml(g)}`;

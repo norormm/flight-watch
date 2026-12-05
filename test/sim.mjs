@@ -257,6 +257,8 @@ console.log("WINDOW OK");
   const b = await t.addRoute({ dest: "PUS", needBag: true });
   const rb = await t.runRoute(b.id, { manual: true });
   assert.equal(rb.state.lastGoogle.p, 5200); assert.equal(rb.state.lastGoogle.airline, "長榮航空");
+  assert.equal(rb.state.lastGoogle.level, ""); assert.equal(rb.state.lastGoogle.cheapestAny.p, 3000);
+  assert.equal(ra.state.lastGoogle.level, "low");
   const n = notes(mf); console.log("bag notify:", n[n.length - 1].message);
   assert.match(n[n.length - 1].message, /🧳/);
 }
