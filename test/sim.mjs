@@ -241,3 +241,23 @@ console.log("ROUND2 OK");
   console.log("expired:", res3.log);
 }
 console.log("WINDOW OK");
+
+// 11. 行李
+{
+  clock = new Date("2026-12-05T07:00:00Z");
+  const { parseBaggage } = await import("../lib/core.mjs");
+  assert.deepEqual(parseBaggage({ flights: [{ extensions: ["Checked baggage for a fee"] }] }), { checked: "fee", carry: "unknown" });
+  assert.deepEqual(parseBaggage({ extensions: ["1 free carry-on", "1 checked bag included"] }), { checked: "included", carry: "included" });
+  const mf = mockFetch(); mf.state.bagMode = true; const t = mk(memStore(), mf);
+  const a = await t.addRoute({ dest: "PUS" });
+  const ra = await t.runRoute(a.id, { manual: true });
+  assert.equal(ra.state.lastGoogle.p, 3000); assert.equal(ra.state.lastGoogle.airline, "台灣虎航");
+  assert.equal(ra.state.lastGoogle.bag.checked, "fee");
+  assert.deepEqual(ra.state.lastGoogle.bagPrices, ["隨身行李 1 件免費", "第 1 件託運：NT$1,200"]);
+  const b = await t.addRoute({ dest: "PUS", needBag: true });
+  const rb = await t.runRoute(b.id, { manual: true });
+  assert.equal(rb.state.lastGoogle.p, 5200); assert.equal(rb.state.lastGoogle.airline, "長榮航空");
+  const n = notes(mf); console.log("bag notify:", n[n.length - 1].message);
+  assert.match(n[n.length - 1].message, /🧳/);
+}
+console.log("BAG OK");

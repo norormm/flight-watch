@@ -45,11 +45,23 @@ export function mockFetch(opts = {}) {
         flights: [{ price: state.explorePrice ?? 25000, airline: "國泰航空", number_of_stops: 1, arrival_airport: { id: u.searchParams.get("arrival_id") } }],
       });
     }
+    if (u.host === "serpapi.com" && u.searchParams.get("booking_token")) {
+      state.serpLeft--;
+      return json({ baggage_prices: { together: ["1 free carry-on", "1st checked bag: 1,200"] }, booking_options: [] });
+    }
     if (u.host === "serpapi.com") {
       state.serpLeft--;
+      if (state.bagMode) return json({
+        search_metadata: { google_flights_url: "https://www.google.com/travel/flights?test=1" },
+        best_flights: [
+          { price: 3000, booking_token: "tokLCC", flights: [{ airline: "Tigerair Taiwan", flight_number: "IT 600", extensions: ["Checked baggage for a fee", "Average legroom"] }] },
+          { price: 5200, booking_token: "tokFSC", flights: [{ airline: "EVA Air", flight_number: "BR 170", extensions: ["1 free carry-on", "In-seat power"] }] },
+        ],
+        price_insights: { lowest_price: 3000, price_level: "low" },
+      });
       return json({
         search_metadata: { google_flights_url: "https://www.google.com/travel/flights?test=1" },
-        best_flights: [{ price: state.googlePrice, total_duration: 140, flights: [{ airline: "長榮航空" }] }],
+        best_flights: [{ price: state.googlePrice, total_duration: 140, booking_token: "tok1", flights: [{ airline: "EVA Air", flight_number: "BR 198" }] }],
         other_flights: [{ price: state.googlePrice + 900, flights: [{ airline: "台灣虎航" }, { airline: "釜山航空" }] }],
         price_insights: { lowest_price: state.googlePrice, price_level: "typical", typical_price_range: [3800, 5200], price_history: [[1764000000, 4600], [1764600000, 4400]] },
       });
