@@ -25,8 +25,14 @@
   header{display:flex;align-items:flex-end;justify-content:space-between;margin:4px 4px 18px}
   h1{font-size:28px;letter-spacing:.02em;margin:0;font-weight:800}
   .sub{color:var(--muted);font-size:13px;margin-top:4px}
-  .icon-btn{border:0;background:var(--card);width:42px;height:42px;border-radius:50%;font-size:18px;
-    box-shadow:0 1px 0 var(--line);cursor:pointer;color:var(--ink)}
+  .icon-btn{border:0;background:none;width:36px;height:36px;border-radius:10px;cursor:pointer;color:var(--muted);opacity:.7;display:grid;place-items:center;padding:0}
+  .icon-btn:active{background:var(--line)}
+  .card-btns{display:flex;gap:2px;margin:-6px -8px 0 0}
+  .card-btns button{border:0;background:none;width:34px;height:34px;border-radius:10px;color:var(--muted);cursor:pointer;display:grid;place-items:center;padding:0}
+  .card-btns button:active{background:var(--bg)}
+  .air-picked{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .air-picked:empty{display:none}
+  .air-picked .chip{background:var(--ink);color:#fff;border-color:var(--ink)}
   .notice{background:var(--warn-soft);color:#7a5413;border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:12px;line-height:1.55}
   .notice b{color:#5c3e0c}
   .budget{display:flex;gap:8px;flex-wrap:wrap;margin:0 2px 14px}
@@ -115,9 +121,9 @@
   <header>
     <div>
       <h1>機票最低價</h1>
-      <div class="sub">每小時自動檢查・跌到歷史新低就推播</div>
+      <div class="sub">自動檢查・跌到歷史新低就推播</div>
     </div>
-    <button class="icon-btn" id="settingsBtn" aria-label="通知設定">🔔</button>
+    <button class="icon-btn" id="settingsBtn" aria-label="通知設定"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </header>
   <div id="notices"></div>
   <div class="budget" id="budget"></div>
@@ -152,6 +158,10 @@
     <button type="button" class="chip" data-v="12">未來 12 個月</button>
   </div>
   <label class="toggle"><input type="checkbox" id="direct"> 只要直飛</label>
+  <label class="f">指定航空公司（選填，可選多家）</label>
+  <div class="search"><input type="text" id="airQ" placeholder="輸入航空公司，例如：長榮、星宇、BR" autocomplete="off"><div class="sugg" id="airSugg"></div></div>
+  <div class="air-picked" id="airPicked"></div>
+  <div class="hint">不選就是所有航空公司都比。</div>
   <label class="f">目標價（選填）</label>
   <input type="number" id="target" placeholder="例如 3500，低於這個價格也會提醒" inputmode="numeric">
   <div class="hint">不管有沒有設目標價，只要出現歷史新低都會推播。</div>
@@ -174,6 +184,9 @@
   <h2 id="editTitle">航線設定</h2>
   <label class="f">目標價（留空代表不設）</label>
   <input type="number" id="editTarget" inputmode="numeric">
+  <label class="f">指定航空公司（留空代表全部）</label>
+  <div class="search"><input type="text" id="editAirQ" placeholder="輸入航空公司，例如：長榮、星宇" autocomplete="off"><div class="sugg" id="editAirSugg"></div></div>
+  <div class="air-picked" id="editAirPicked"></div>
   <label class="toggle"><input type="checkbox" id="editActive"> 自動追蹤中</label>
   <div class="actions">
     <button type="button" class="btn ghost" id="editDelete" style="color:var(--accent)">刪除航線</button>
@@ -260,6 +273,7 @@ function routeCard(r, s) {
     ? [...s.lastScan.byDate].sort((a, b) => a.price - b.price)[0] : null;
   const tags = [r.trip === "round" ? `來回 ${r.stayMin}–${r.stayMax} 天` : "單程", `未來 ${r.months} 個月`];
   if (r.direct) tags.push("只看直飛");
+  if (r.airlines && r.airlines.length) tags.push(r.airlines.map(airName).join("、"));
   if (r.target) tags.push(`目標 NT$${fmt(r.target)}`);
   if (r.active === false) tags.push("已暫停");
 
@@ -294,7 +308,10 @@ function routeCard(r, s) {
         <div class="route-name">${esc(r.origin.name)}<span class="arrow">→</span>${esc(r.dest.name)}</div>
         <div class="tags">${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
       </div>
-      <button class="menu-btn" data-act="edit" aria-label="設定">⋯</button>
+      <div class="card-btns">
+        <button data-act="edit" aria-label="設定"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+        <button data-act="del" aria-label="取消追蹤"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
     </div>
     ${priceHtml}
     ${low ? `<div class="lowest">🏆 歷史最低 <b>NT$${fmt(low.p)}</b><span class="d">${dateLabel(low.d, low.r)}・${md(low.t.slice(0, 10))} 記錄到</span></div>` : ""}
@@ -310,6 +327,11 @@ function routeCard(r, s) {
     catch (e) { toast(e.message); b.disabled = false; b.textContent = "立即檢查"; }
   };
   el.querySelector('[data-act="edit"]').onclick = () => openEdit(r);
+  el.querySelector('[data-act="del"]').onclick = async () => {
+    if (!confirm(`取消追蹤「${r.origin.name} → ${r.dest.name}」？價格紀錄也會一起刪除。`)) return;
+    try { await api(`routes/${r.id}`, { method: "DELETE" }); toast("已取消追蹤"); load(); }
+    catch (e) { toast(e.message); }
+  };
   const strip = el.querySelector(".strip");
   if (strip) {
     const tip = el.querySelector(".tip");
@@ -403,6 +425,7 @@ $("#addBtn").onclick = () => {
   chipGroup($("#originChips"), "origin", DATA ? DATA.origins : []);
   renderQuick();
   setDest(form.destObj);
+  addAir.set([]);
   $("#destQ").value = ""; $("#sugg").innerHTML = "";
   $("#addDlg").showModal();
 };
@@ -481,7 +504,7 @@ $("#addForm").onsubmit = async (ev) => {
   ev.preventDefault();
   if (!form.destObj) { toast("請先選目的地"); return; }
   const body = {
-    origin: form.origin, dest: { name: form.destObj.name.replace(/（.*）$/, ""), tp: form.destObj.tp, gf: form.destObj.gf },
+    origin: form.origin, dest: { name: form.destObj.name.replace(/（.*）$/, ""), tp: form.destObj.tp, gf: form.destObj.gf }, airlines: addAir.list,
     trip: form.trip, stayMin: $("#stayMin").value, stayMax: $("#stayMax").value,
     months: form.months, direct: $("#direct").checked, target: $("#target").value || null,
   };
@@ -495,6 +518,31 @@ $("#addForm").onsubmit = async (ev) => {
   b.disabled = false; b.textContent = "開始追蹤";
 };
 
+// ---------- 航空公司選擇 ----------
+function airName(c) { const a = AIRLINES.find((x) => x[0] === c); return a ? a[1] : c; }
+function airPicker(qSel, suggSel, pickedSel) {
+  const o = { list: [] };
+  const render = () => {
+    $(pickedSel).innerHTML = o.list.map((c) => `<button type="button" class="chip" data-c="${c}">${esc(airName(c))} ✕</button>`).join("");
+    $(pickedSel).querySelectorAll(".chip").forEach((b) => b.onclick = () => { o.list = o.list.filter((x) => x !== b.dataset.c); render(); });
+  };
+  o.set = (l) => { o.list = [...l]; $(qSel).value = ""; $(suggSel).innerHTML = ""; render(); };
+  $(qSel).oninput = () => {
+    const q = $(qSel).value.trim(); const n = q.toLowerCase();
+    if (!q) { $(suggSel).innerHTML = ""; return; }
+    let hits = AIRLINES.filter((a) => a[1].includes(q) || a[0] === q.toUpperCase() || a[2].split(" ").some((w) => w.startsWith(n)) || (n.length > 3 && a[2].includes(n)));
+    if (!hits.length && /^[a-z0-9]{2}$/i.test(q)) hits = [[q.toUpperCase(), q.toUpperCase(), ""]];
+    $(suggSel).innerHTML = hits.slice(0, 8).map((a) => `<button type="button" data-c="${a[0]}">${esc(a[1])}<small>${a[0]}</small></button>`).join("") || `<div class="none">找不到，可以直接輸入 2 碼航空公司代碼</div>`;
+    $(suggSel).querySelectorAll("button").forEach((b) => b.onclick = () => {
+      if (!o.list.includes(b.dataset.c) && o.list.length < 8) o.list.push(b.dataset.c);
+      $(qSel).value = ""; $(suggSel).innerHTML = ""; render();
+    });
+  };
+  return o;
+}
+const addAir = airPicker("#airQ", "#airSugg", "#airPicked");
+const editAir = airPicker("#editAirQ", "#editAirSugg", "#editAirPicked");
+
 // ---------- 航線設定 ----------
 let editing = null;
 function openEdit(r) {
@@ -502,11 +550,12 @@ function openEdit(r) {
   $("#editTitle").textContent = `${r.origin.name} → ${r.dest.name}`;
   $("#editTarget").value = r.target || "";
   $("#editActive").checked = r.active !== false;
+  editAir.set(r.airlines || []);
   $("#editDlg").showModal();
 }
 $("#editSave").onclick = async () => {
   try {
-    await api(`routes/${editing.id}`, { method: "PATCH", body: JSON.stringify({ target: $("#editTarget").value || null, active: $("#editActive").checked }) });
+    await api(`routes/${editing.id}`, { method: "PATCH", body: JSON.stringify({ target: $("#editTarget").value || null, active: $("#editActive").checked, airlines: editAir.list }) });
     $("#editDlg").close(); toast("已儲存"); load();
   } catch (e) { toast(e.message); }
 };

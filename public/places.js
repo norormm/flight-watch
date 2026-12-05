@@ -152,3 +152,27 @@ window.COUNTRIES = {
   "波蘭": { alias: "poland", main: ["華沙", "克拉科夫"] },
   "冰島": { alias: "iceland", main: ["雷克雅維克"] },
 };
+
+// 航空公司：[IATA 代碼, 中文名, 其他叫法]
+window.AIRLINES = [
+  ["BR", "長榮航空", "eva evaair 長榮"], ["CI", "中華航空", "china airlines 華航"], ["JX", "星宇航空", "starlux 星宇"],
+  ["IT", "台灣虎航", "tigerair taiwan 虎航"], ["AE", "華信航空", "mandarin"], ["B7", "立榮航空", "uni air"],
+  ["CX", "國泰航空", "cathay"], ["UO", "香港快運", "hk express"], ["HX", "香港航空", "hong kong airlines"],
+  ["JL", "日本航空", "jal 日航"], ["NH", "全日空", "ana"], ["MM", "樂桃航空", "peach 樂桃"], ["GK", "捷星日本", "jetstar japan"],
+  ["ZG", "ZIPAIR", "zipair"], ["KE", "大韓航空", "korean air"], ["OZ", "韓亞航空", "asiana"], ["BX", "釜山航空", "air busan"],
+  ["LJ", "真航空", "jin air"], ["7C", "濟州航空", "jeju air"], ["TW", "德威航空", "tway t'way"], ["ZE", "易斯達航空", "eastar"],
+  ["RS", "首爾航空", "air seoul"], ["SQ", "新加坡航空", "singapore airlines 新航"], ["TR", "酷航", "scoot"],
+  ["TG", "泰國航空", "thai airways 泰航"], ["FD", "泰亞航", "thai airasia"], ["SL", "泰國獅子航空", "thai lion"],
+  ["VZ", "泰越捷", "thai vietjet"], ["VN", "越南航空", "vietnam airlines"], ["VJ", "越捷航空", "vietjet"],
+  ["PR", "菲律賓航空", "philippine airlines 菲航"], ["5J", "宿霧太平洋", "cebu pacific"], ["Z2", "菲亞航", "airasia philippines"],
+  ["MH", "馬來西亞航空", "malaysia airlines 馬航"], ["AK", "亞洲航空", "airasia 亞航"], ["D7", "全亞洲航空", "airasia x"],
+  ["GA", "印尼鷹航", "garuda"], ["EK", "阿聯酋航空", "emirates"], ["QR", "卡達航空", "qatar"], ["EY", "阿提哈德", "etihad"],
+  ["TK", "土耳其航空", "turkish"], ["KL", "荷蘭皇家航空", "klm 荷航"], ["AF", "法國航空", "air france 法航"],
+  ["LH", "漢莎航空", "lufthansa 德航"], ["BA", "英國航空", "british airways 英航"], ["LX", "瑞士航空", "swiss"],
+  ["OS", "奧地利航空", "austrian"], ["AY", "芬蘭航空", "finnair"], ["LO", "波蘭航空", "lot polish"],
+  ["UA", "聯合航空", "united"], ["DL", "達美航空", "delta"], ["AA", "美國航空", "american airlines"],
+  ["AS", "阿拉斯加航空", "alaska"], ["AC", "加拿大航空", "air canada"], ["NZ", "紐西蘭航空", "air new zealand 紐航"],
+  ["QF", "澳洲航空", "qantas 澳航"], ["JQ", "捷星航空", "jetstar"], ["VA", "維珍澳洲", "virgin australia"],
+  ["CA", "中國國際航空", "air china 國航"], ["MU", "中國東方航空", "china eastern 東航"], ["CZ", "中國南方航空", "china southern 南航"],
+  ["MF", "廈門航空", "xiamen air"], ["NX", "澳門航空", "air macau"],
+];

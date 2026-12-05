@@ -36,6 +36,15 @@ export function mockFetch(opts = {}) {
       return json({ success: true, data: out });
     }
     if (u.host === "serpapi.com" && u.pathname === "/account.json") return json({ total_searches_left: state.serpLeft });
+    if (u.host === "serpapi.com" && u.searchParams.get("engine") === "google_travel_explore") {
+      state.serpLeft--;
+      if (state.exploreEmpty) return json({ error: "Google Travel Explore hasn't returned any results for this query." });
+      return json({
+        start_date: "2027-02-10", end_date: u.searchParams.get("type") === "1" ? "2027-02-24" : undefined,
+        google_flights_link: "https://www.google.com/travel/flights?explore=1",
+        flights: [{ price: state.explorePrice ?? 25000, airline: "國泰航空", number_of_stops: 1, arrival_airport: { id: u.searchParams.get("arrival_id") } }],
+      });
+    }
     if (u.host === "serpapi.com") {
       state.serpLeft--;
       return json({

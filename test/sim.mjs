@@ -86,7 +86,7 @@ const notes = (mf) => mf.calls.filter((c) => c.url.startsWith("https://ntfy.sh")
   const mf = mockFetch({ tpEmpty: true }); const t = mk(memStore(), mf);
   const r = await t.addRoute({ dest: "REK", months: 6 });
   const res = await t.runRoute(r.id, { manual: true });
-  assert.equal(res.state.lastGoogle.p, 4200);
+  assert.equal(res.state.lastGoogle.p, 25000); assert.equal(res.state.lastGoogle.how, "Google 彈性日期");
   console.log("empty scan log:", res.log);
 }
 
@@ -163,3 +163,48 @@ console.log("MULTI OK");
   assert.ok(res.state.lastGoogle && res.state.lastGoogle.p, "should get price after single-airport retry or probe");
 }
 console.log("FALLBACK OK");
+
+// 9. 資料少 → Google 彈性日期；指定航空公司；額度用完時 Aviasales 新低照樣通知
+{
+  clock = new Date("2026-12-05T07:00:00Z");
+  const mf = mockFetch({ tpEmpty: true }); const t = mk(memStore(), mf);
+  const r = await t.addRoute({ dest: { name: "紐西蘭", tp: "AKL,CHC", gf: "AKL,CHC" }, trip: "round", stayMin: 12, stayMax: 16, airlines: ["CX", "nz", "bad!"] });
+  assert.deepEqual(r.airlines, ["CX", "NZ"]);
+  const res = await t.runRoute(r.id, { manual: true });
+  console.log("explore log:", res.log);
+  assert.equal(res.state.lastGoogle.p, 25000); assert.equal(res.state.lastGoogle.how, "Google 彈性日期");
+  const ex = new URL(mf.calls.find((c) => c.url.includes("google_travel_explore")).url);
+  assert.equal(ex.searchParams.get("include_airlines"), "CX,NZ"); assert.equal(ex.searchParams.get("travel_duration"), "3");
+  // 同一天排程不再重複用彈性日期
+  const before = mf.calls.filter((c) => c.url.includes("serpapi.com/search")).length;
+  clock = new Date(clock.getTime() + 3 * 3600e3); await t.runScheduled();
+  assert.equal(mf.calls.filter((c) => c.url.includes("serpapi.com/search")).length, before);
+
+  // 航空公司過濾掃描結果（mock 都是 BR）
+  const mf2 = mockFetch(); const t2 = mk(memStore(), mf2);
+  const r2 = await t2.addRoute({ dest: "PUS", airlines: ["CI"] });
+  const res2 = await t2.runRoute(r2.id, { manual: true });
+  assert.equal(res2.state.lastScan.byDate.length, 0);
+  const r3 = await t2.addRoute({ dest: "PUS", airlines: ["BR"] });
+  assert.ok((await t2.runRoute(r3.id, { manual: true })).state.lastScan.byDate.length > 50);
+  assert.equal(new URL(mf2.calls.filter((c) => c.url.includes("google_flights")).pop().url).searchParams.get("include_airlines"), "BR");
+
+  // 額度用完：例行檢查做不了，但 Aviasales 新低照樣通知
+  clock = new Date("2026-12-05T07:00:00Z");
+  const mf3 = mockFetch(); const t3 = mk(memStore(), mf3);
+  const r4 = await t3.addRoute({ dest: "PUS" });
+  await t3.runRoute(r4.id);
+  mf3.state.serpLeft = 0; mf3.state.tpBase = 2500;
+  clock = new Date("2026-12-06T07:00:00Z");
+  const res4 = await t3.runRoute(r4.id);
+  const n = notes(mf3);
+  assert.match(n[n.length - 1].title, /掃到新低/); console.log("exhausted:", res4.log, "|", n[n.length - 1].title);
+
+  // 月份進度用完時，每天的例行檢查仍會做
+  const mf5 = mockFetch({ serpLeft: 20 }); const t5 = mk(memStore(), mf5);
+  const r5 = await t5.addRoute({ dest: "PUS" });
+  clock = new Date("2026-12-02T07:00:00Z"); // 230/250 已用 > 2 號的進度
+  const res5 = await t5.runRoute(r5.id);
+  assert.ok(res5.state.lastGoogle, "routine check still runs"); console.log("routine ok:", res5.log);
+}
+console.log("ROUND2 OK");
