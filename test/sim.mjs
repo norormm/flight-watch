@@ -489,3 +489,19 @@ console.log("FIXED OK");
   assert.equal(await userForKey(store, env, bf.key), null);
 }
 console.log("SHARE OK");
+
+// 20. 排除廉航、精緻航空
+{
+  clock = new Date("2026-12-05T07:00:00Z");
+  const mf = mockFetch(); mf.state.bagMode = true; const t = mk(memStore(), mf);
+  const a = await t.addRoute({ dest: "PUS", excludeLcc: true });
+  const ra = await t.runRoute(a.id, { manual: true });
+  assert.equal(ra.state.lastGoogle.p, 5200); assert.equal(ra.state.lastGoogle.cheapestAny.p, 3000);
+  const b = await t.addRoute({ dest: "PUS", premium: true });
+  const rb = await t.runRoute(b.id, { manual: true });
+  assert.equal(rb.state.lastGoogle.p, 5200);
+  const q = new URL(mf.calls.filter((c) => c.url.includes("engine=google_flights")).pop().url);
+  assert.ok(q.searchParams.get("include_airlines").includes("BR"));
+  assert.ok(rb.state.lastScan.byDate.every((x) => x.airline === "BR"));
+}
+console.log("PREMIUM OK");

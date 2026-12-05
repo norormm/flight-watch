@@ -210,7 +210,10 @@
     <div class="hint">只盯這一組日期的價格，每天 Google 確認、跌價就通知。單程的話回程留空。</div>
   </div>
   <label class="toggle"><input type="checkbox" id="direct"> 只要直飛</label>
-  <label class="toggle"><input type="checkbox" id="needBag"> 需要託運行李（排除廉航和標明託運另計的票）</label>
+  <label class="toggle"><input type="checkbox" id="excludeLcc"> 排除廉航</label>
+  <label class="toggle"><input type="checkbox" id="premium"> 只看精緻航空（Skytrax 五星＋全球前十）</label>
+  <label class="toggle"><input type="checkbox" id="needBag"> 要含託運行李</label>
+  <div class="hint">精緻航空：長榮、星宇、國泰、新加坡、全日空、日航、大韓、韓亞、卡達、海南、土耳其、阿聯酋、法航。</div>
   <label class="f">指定航空公司（選填，可選多家）</label>
   <div class="search"><input type="text" id="airQ" placeholder="輸入航空公司，例如：長榮、星宇、BR" autocomplete="off"><div class="sugg" id="airSugg"></div></div>
   <div class="air-picked" id="airPicked"></div>
@@ -263,7 +266,9 @@
   <label class="f">指定航空公司（留空代表全部）</label>
   <div class="search"><input type="text" id="editAirQ" placeholder="輸入航空公司，例如：長榮、星宇" autocomplete="off"><div class="sugg" id="editAirSugg"></div></div>
   <div class="air-picked" id="editAirPicked"></div>
-  <label class="toggle"><input type="checkbox" id="editNeedBag"> 需要託運行李（排除廉航和標明託運另計的票）</label>
+  <label class="toggle"><input type="checkbox" id="editExcludeLcc"> 排除廉航</label>
+  <label class="toggle"><input type="checkbox" id="editPremium"> 只看精緻航空（Skytrax 五星＋全球前十）</label>
+  <label class="toggle"><input type="checkbox" id="editNeedBag"> 要含託運行李</label>
   <label class="toggle"><input type="checkbox" id="editActive"> 自動追蹤中</label>
   <div class="actions">
     <button type="button" class="btn ghost" id="editDelete" style="color:var(--accent)">刪除航線</button>
@@ -378,6 +383,8 @@ function cardTags(r) {
   const tags = [r.trip === "round" ? `來回 ${r.stayMin}–${r.stayMax} 天` : "單程", r.dateFrom ? `${md(r.dateFrom)}–${md(r.dateTo)} 出發` : `未來 ${r.months} 個月`];
   if (r.direct) tags.push("只看直飛");
   if (r.needBag) tags.push("含託運");
+  if (r.premium) tags.push("精緻航空");
+  else if (r.excludeLcc) tags.push("排除廉航");
   if (r.airlines && r.airlines.length) tags.push(r.airlines.map(airName).join("、"));
   if ((r.adults || 1) > 1) tags.push(`${r.adults} 人`);
   if (r.holidays === "holiday") tags.push("只看連假");
@@ -440,7 +447,7 @@ function anywhereCard(r, s) {
     try {
       await api("routes", { method: "POST", body: JSON.stringify({
         origin: r.origin.key || r.origin.tp, dest: { name: pn.name, tp: x.code, gf: x.code }, trip: r.trip, stayMin: r.stayMin, stayMax: r.stayMax,
-        months: r.months, dateFrom: r.dateFrom, dateTo: r.dateTo, direct: r.direct, needBag: r.needBag, airlines: r.airlines, adults: r.adults, holidays: r.holidays,
+        months: r.months, dateFrom: r.dateFrom, dateTo: r.dateTo, direct: r.direct, needBag: r.needBag, airlines: r.airlines, adults: r.adults, holidays: r.holidays, excludeLcc: r.excludeLcc, premium: r.premium,
       }) });
       toast(`已開始追蹤 ${pn.name}`); load();
     } catch (e) { toast(e.message); b.disabled = false; b.textContent = "追蹤"; }
@@ -467,7 +474,7 @@ function routeCard(r, s) {
       <div class="price-row">
         <div>
           <div class="price"><small>NT$</small>${fmt(g.p)}${g.level ? `<span class="lvl ${g.level}">${LVL[g.level] || g.level}</span>` : ""}</div>
-          <div class="price-meta">${dateLabel(g.d, g.r)}${g.hol ? `・<b style="color:var(--accent)">${esc(g.hol)}</b>` : ""}<br><span class="m" style="font-size:12px">Google 確認過最便宜・${ago(g.t).replace("檢查", "查的")}${(r.adults || 1) > 1 ? `・${r.adults} 人總價` : ""}</span>${meta ? `<br><span class="m">${esc(meta)}</span>` : ""}${g.typical ? `<br><span class="m">這天的一般價 NT$${fmt(g.typical[0])}–${fmt(g.typical[1])}</span>` : ""}${g.cheapestAny ? `<br><span class="m">同一天最便宜的是 NT$${fmt(g.cheapestAny.p)}（${esc(g.cheapestAny.airline)}，託運要另外加購），含託運多 NT$${fmt(g.p - g.cheapestAny.p)}</span>` : ""}</div>
+          <div class="price-meta">${dateLabel(g.d, g.r)}${g.hol ? `・<b style="color:var(--accent)">${esc(g.hol)}</b>` : ""}<br><span class="m" style="font-size:12px">Google 確認過最便宜・${ago(g.t).replace("檢查", "查的")}${(r.adults || 1) > 1 ? `・${r.adults} 人總價` : ""}</span>${meta ? `<br><span class="m">${esc(meta)}</span>` : ""}${g.typical ? `<br><span class="m">這天的一般價 NT$${fmt(g.typical[0])}–${fmt(g.typical[1])}</span>` : ""}${g.cheapestAny ? `<br><span class="m">同一天最便宜的是 NT$${fmt(g.cheapestAny.p)}（${esc(g.cheapestAny.airline)}${r.needBag && !r.premium && !r.excludeLcc ? "，託運要另外加購" : ""}），符合你條件的多 NT$${fmt(g.p - g.cheapestAny.p)}</span>` : ""}</div>
         </div>
         <a class="book" href="${esc(g.url)}" target="_blank" rel="noopener">去訂票</a>
       </div><div class="alt-links">${r.fixed ? "" : `<a href="#" data-fav='${esc(JSON.stringify({ d: g.d, r: g.r || null }))}'>⭐ 收藏這個日期</a>`}<a href="${esc(skyUrl(r, g.d, g.r, g.to))}" target="_blank" rel="noopener">Skyscanner 比價</a></div>${g.advice ? `<span class="advice ${g.advice.kind}">${{ buy: "✅", wait: "⏳", soon: "⚡", hold: "💡" }[g.advice.kind] || ""} ${esc(g.advice.text)}</span>` : ""}${bagHtml(g)}`;
@@ -584,7 +591,7 @@ async function favorite(r, x) {
   try {
     await api("routes", { method: "POST", body: JSON.stringify({
       origin: r.origin.key || r.origin.tp, dest: { name: r.dest.name, tp: r.dest.tp, gf: r.dest.gf },
-      fixedDate: x.d, fixedReturn: x.r || undefined, direct: r.direct, needBag: r.needBag, airlines: r.airlines, adults: r.adults, target: null,
+      fixedDate: x.d, fixedReturn: x.r || undefined, direct: r.direct, needBag: r.needBag, airlines: r.airlines, adults: r.adults, target: null, excludeLcc: r.excludeLcc, premium: r.premium,
     }) });
     toast(`已收藏 ${md(x.d)}${x.r ? "–" + md(x.r) : ""}，會每天幫你盯價格`); load();
   } catch (e) { toast(e.message); }
@@ -809,6 +816,7 @@ $("#addForm").onsubmit = async (ev) => {
     origin: form.origin, dest: { name: form.destObj.name.replace(/（.*）$/, "").replace("🌏 ", ""), tp: form.destObj.tp, gf: form.destObj.gf }, airlines: addAir.list,
     trip: form.trip, stayMin: $("#stayMin").value, stayMax: $("#stayMax").value,
     months: ["custom", "fixed"].includes(form.months) ? 6 : form.months, needBag: $("#needBag").checked,
+    excludeLcc: $("#excludeLcc").checked, premium: $("#premium").checked,
     fixedDate: form.months === "fixed" ? ($("#fixD").value || "x") : undefined,
     fixedReturn: form.months === "fixed" && form.trip === "round" ? ($("#fixR").value || "x") : undefined,
     adults: +$("#addAdults").dataset.v || 1, holidays: form.holidays,
@@ -868,6 +876,7 @@ function openEdit(r) {
   $("#editTarget").value = r.target || "";
   $("#editActive").checked = r.active !== false;
   $("#editNeedBag").checked = !!r.needBag;
+  $("#editExcludeLcc").checked = !!r.excludeLcc; $("#editPremium").checked = !!r.premium;
   editAir.set(r.airlines || []);
   $("#editMonthChips").hidden = !!r.fixed; $("#editCustom").hidden = true;
   editing.mode = r.dateFrom ? "custom" : String(r.months);
@@ -891,6 +900,7 @@ $("#editSave").onclick = async () => {
       dateFrom: editing.mode === "custom" ? $("#editFrom").value || "x" : null,
       dateTo: editing.mode === "custom" ? $("#editTo").value || "x" : null,
       stayMin: $("#editStayMin").value, stayMax: $("#editStayMax").value, needBag: $("#editNeedBag").checked,
+      excludeLcc: $("#editExcludeLcc").checked, premium: $("#editPremium").checked,
       adults: +$("#editAdults").dataset.v || 1, holidays: editing.holidays,
     }) });
     $("#editDlg").close(); toast(res.reset ? "已儲存，下次檢查會重新記錄價格" : "已儲存"); load();
