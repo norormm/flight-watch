@@ -19,7 +19,9 @@ for (let i = 0; i < 15; i++) {
 mf.state.tpEmpty = true; mf.state.googlePrice = 23800;
 await t.runRoute(b.id, { manual: true });
 mf.state.tpEmpty = false;
-const any = await t.addRoute({ dest: { tp: "ANY" }, trip: "round", stayMin: 3, stayMax: 5 });
+const hol = await t.addRoute({ dest: "TYO", trip: "round", holidays: "leave", adults: 2 });
+await t.runRoute(hol.id, { manual: true });
+const any = await t.addRoute({ dest: { tp: "ANY" }, trip: "round", stayMin: 3, stayMax: 5, target: 4000 });
 await t.runRoute(any.id, { manual: true });
 clock = new Date();
 t.now = () => clock;

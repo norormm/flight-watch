@@ -404,3 +404,44 @@ console.log("ANYWHERE OK");
   assert.equal(c.state.bestGoogle.p, 3700);
 }
 console.log("BEST OK");
+
+// 17. 連假模式、人數、建議、全球預算、指定日期查詢
+{
+  const { adviceFor, holidayWindows } = await import("../lib/core.mjs");
+  clock = new Date("2026-12-05T07:00:00Z");
+  // 連假：Aviasales mock 每 2 天一筆、停留 4 天 → 春節 2/4–2/10 不會中；清明 4/3–4/6：出發 4/3（單數日）回 4/7 ✗；這裡改用 Google 抽查連假
+  const mf = mockFetch(); const t = mk(memStore(), mf);
+  const r = await t.addRoute({ dest: "PUS", trip: "round", holidays: "holiday", months: 6 });
+  assert.equal(r.holidays, "holiday");
+  const hs = holidayWindows(r, "2026-12-05"); console.log("holiday windows:", hs.map((h) => h.name + " " + h.start).join(", "));
+  assert.ok(hs.some((h) => h.name === "春節") && !hs.some((h) => h.type === "leave"));
+  const res = await t.runRoute(r.id, { manual: true });
+  console.log("holiday log:", res.log);
+  const gq = mf.calls.filter((c) => c.url.includes("engine=google_flights")).map((c) => new URL(c.url)).pop();
+  assert.ok(hs.some((h) => h.start === gq.searchParams.get("outbound_date") && h.end === gq.searchParams.get("return_date")), "google checks a holiday window");
+  assert.ok(res.state.lastScan.byDate.every((x) => x.hol), "scan rows match holidays");
+  // 人數
+  const r2 = await t.addRoute({ dest: "PUS", adults: 2 });
+  const res2 = await t.runRoute(r2.id, { manual: true });
+  const gq2 = new URL(mf.calls.filter((c) => c.url.includes("engine=google_flights")).pop().url);
+  assert.equal(gq2.searchParams.get("adults"), "2");
+  assert.ok(res2.state.lastScan.byDate[0].price >= 8000, "aviasales price doubled");
+  // 建議
+  assert.equal(adviceFor({ p: 5000, d: "2026-12-20", level: "typical" }, "2026-12-05").kind, "buy");
+  assert.equal(adviceFor({ p: 5000, d: "2027-05-20", level: "high" }, "2026-12-05").kind, "wait");
+  assert.equal(adviceFor({ p: 5000, d: "2027-05-20", level: "typical", trend: { last: 5000, prev: 5600, min: 4800, max: 6000 } }, "2026-12-05").kind, "wait");
+  assert.ok(res2.state.lastGoogle.advice && res2.state.lastGoogle.advice.text);
+  // 指定日期查詢
+  const e = await t.checkDate(r2.id, "2027-02-04", null);
+  assert.equal(e.p, 4200); assert.equal(e.hol, "春節");
+  // 全球預算
+  const mf3 = mockFetch(); const t3 = mk(memStore(), mf3);
+  const a = await t3.addRoute({ dest: { tp: "ANY" }, trip: "round", stayMin: 3, stayMax: 5, target: 4200 });
+  await t3.runRoute(a.id, { manual: true });
+  const n = notes(mf3).filter((x) => /進入預算/.test(x.title));
+  console.log("budget:", n.map((x) => x.title));
+  assert.equal(n.length, 2); // 曼谷 3500、大阪 4100
+  await t3.runRoute(a.id, { manual: true });
+  assert.equal(notes(mf3).filter((x) => /進入預算/.test(x.title)).length, 2, "no repeat");
+}
+console.log("FEATURES OK");
