@@ -122,3 +122,22 @@ const notes = (mf) => mf.calls.filter((c) => c.url.startsWith("https://ntfy.sh")
   assert.ok(done.length >= 1);
 }
 console.log("\nALL TESTS PASSED");
+
+// 7. 多機場（國家）
+{
+  clock = new Date("2026-12-05T07:00:00Z");
+  const mf = mockFetch(); const t = mk(memStore(), mf);
+  const r = await t.addRoute({ dest: { name: "紐西蘭", tp: "AKL,CHC,ZQN,WLG", gf: "AKL,CHC,ZQN,WLG" }, trip: "round", stayMin: 3, stayMax: 5, months: 6 });
+  const res = await t.runRoute(r.id, { manual: true });
+  const tp = mf.calls.filter((c) => c.url.includes("travelpayouts"));
+  const dests = new Set(tp.map((c) => new URL(c.url).searchParams.get("destination")));
+  assert.deepEqual([...dests].sort(), ["AKL", "CHC", "WLG", "ZQN"]);
+  const g = new URL(mf.calls.find((c) => c.url.includes("search.json")).url);
+  assert.equal(g.searchParams.get("arrival_id"), "AKL,CHC,ZQN,WLG");
+  console.log("multi-airport: tp calls", tp.length, "| log", res.log);
+  await assert.rejects(() => t.addRoute({ dest: { name: "x", tp: "AKL,CHC,ZQN,WLG,DUD" } }), /代碼不正確/);
+  await assert.rejects(() => t.addRoute({ dest: { name: "x", tp: "TPE,AKL" } }), /不能一樣/);
+  const pl = await new Tracker({ store: memStore(), env: () => "", fetchImpl: async () => ({ ok: true, json: async () => [{ type: "city", code: "NCE", name: "Nice", country_name: "France" }] }) }).searchPlaces("nice");
+  assert.equal(pl[0].tp, "NCE");
+}
+console.log("MULTI OK");

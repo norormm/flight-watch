@@ -22,6 +22,9 @@ export default async (req, context) => {
   const url = new URL(req.url);
   const parts = url.pathname.replace(/^\/api\/?/, "").split("/").filter(Boolean);
   try {
+    if (req.method === "GET" && parts[0] === "places") {
+      return Response.json(await tracker.searchPlaces(url.searchParams.get("q")));
+    }
     if (req.method === "GET" && parts[0] === "state") {
       return Response.json(await tracker.publicState());
     }

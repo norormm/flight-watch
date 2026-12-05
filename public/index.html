@@ -86,6 +86,17 @@
   input[type=text],input[type=number]{width:100%;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;font-family:inherit;color:var(--ink)}
   .row{display:flex;gap:10px;align-items:center}
   .row>*{flex:1}
+  .search{position:relative}
+  .sugg{margin-top:6px;border-radius:14px;background:#fff;border:1px solid var(--line);overflow:hidden;max-height:300px;overflow-y:auto}
+  .sugg:empty{display:none}
+  .sugg button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 14px;font-family:inherit;font-size:15px;color:var(--ink);border-bottom:1px solid var(--line);cursor:pointer}
+  .sugg button:last-child{border-bottom:0}
+  .sugg button small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .sugg button.all{background:var(--accent-soft)}
+  .sugg .none{padding:12px 14px;font-size:13px;color:var(--muted)}
+  .picked{margin-top:10px;font-size:14px;background:var(--good-soft);color:#1f6a4e;border-radius:12px;padding:9px 12px}
+  .picked:empty{display:none}
+  .chips.small .chip{padding:6px 11px;font-size:13px}
   .hint{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
   .actions{display:flex;gap:10px;margin-top:20px}
   .actions .btn{flex:1;padding:13px}
@@ -119,11 +130,12 @@
   <label class="f">出發</label>
   <div class="chips" id="originChips"></div>
   <label class="f">目的地</label>
-  <div class="chips" id="destChips"></div>
-  <div class="row" style="margin-top:10px">
-    <input type="text" id="customCode" placeholder="其他：機場代碼，例如 FUK" maxlength="3" autocapitalize="characters">
-    <input type="text" id="customName" placeholder="顯示名稱，例如 福岡" maxlength="20">
+  <div class="search">
+    <input type="text" id="destQ" placeholder="輸入國家或城市，例如：紐西蘭、東京" autocomplete="off" enterkeyhint="search">
+    <div class="sugg" id="sugg"></div>
   </div>
+  <div class="picked" id="picked"></div>
+  <div class="chips small" id="destChips" style="margin-top:10px"></div>
   <label class="f">票種</label>
   <div class="chips" id="tripChips">
     <button type="button" class="chip on" data-v="oneway">單程</button>
@@ -171,6 +183,7 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="/places.js"></script>
 <script>
 const $ = (s, el = document) => el.querySelector(s);
 const fmt = (n) => Number(n).toLocaleString("en-US");
@@ -252,7 +265,8 @@ function routeCard(r, s) {
 
   let priceHtml;
   if (g) {
-    const meta = [g.airline, g.stops === 0 ? "直飛" : g.stops ? `轉機 ${g.stops} 次` : ""].filter(Boolean).join("・");
+    const multi = r.dest.gf.includes(",");
+    const meta = [multi && g.to ? `飛 ${g.to}` : "", g.airline, g.stops === 0 ? "直飛" : g.stops ? `轉機 ${g.stops} 次` : ""].filter(Boolean).join("・");
     priceHtml = `
       <div class="price-row">
         <div>
@@ -302,7 +316,7 @@ function routeCard(r, s) {
     strip.addEventListener("click", (ev) => {
       const b = ev.target.closest(".b"); if (!b || !b.dataset.d) return;
       const x = JSON.parse(b.dataset.d);
-      tip.innerHTML = `${dateLabel(x.date, x.returnDate)}：<b>NT$${fmt(x.price)}</b>${x.airline ? "・" + esc(x.airline) : ""}${x.link ? `　<a href="${esc(x.link)}" target="_blank" rel="noopener">查看</a>` : ""}`;
+      tip.innerHTML = `${dateLabel(x.date, x.returnDate)}：<b>NT$${fmt(x.price)}</b>${r.dest.tp.includes(",") && x.to ? "・飛 " + esc(x.to) : ""}${x.airline ? "・" + esc(x.airline) : ""}${x.link ? `　<a href="${esc(x.link)}" target="_blank" rel="noopener">查看</a>` : ""}`;
     });
   }
   return el;
@@ -329,7 +343,8 @@ function stripHtml(r, s) {
     const h = max === min ? 60 : 18 + 82 * (x.price - min) / (max - min);
     bars += `<div class="b ${cheapSet.has(key) ? "cheap" : ""}" style="height:${h}%" data-d='${esc(JSON.stringify(x))}'></div>`;
   }
-  const top = sorted.slice(0, 3).map((x) => `<a ${x.link ? `href="${esc(x.link)}" target="_blank" rel="noopener"` : ""}><b>NT$${fmt(x.price)}</b>${dateLabel(x.date, x.returnDate)}</a>`).join("");
+  const multi = r.dest.tp.includes(",");
+  const top = sorted.slice(0, 3).map((x) => `<a ${x.link ? `href="${esc(x.link)}" target="_blank" rel="noopener"` : ""}><b>NT$${fmt(x.price)}${multi && x.to ? ` <small style="font-weight:600">${esc(x.to)}</small>` : ""}</b>${dateLabel(x.date, x.returnDate)}</a>`).join("");
   return `
     <div class="section-t"><span>每天最低價（點長條看日期）</span><span>${list.length} 天有資料</span></div>
     <div class="strip">${bars}</div>
@@ -381,24 +396,92 @@ function bindChips(el, key, onChange) {
     el.querySelectorAll(".chip").forEach((x) => x.classList.remove("on"));
     c.classList.add("on");
     form[key] = isNaN(+c.dataset.v) ? c.dataset.v : +c.dataset.v;
-    if (key === "dest") { $("#customCode").value = ""; $("#customName").value = ""; }
     onChange && onChange();
   });
 }
 $("#addBtn").onclick = () => {
   chipGroup($("#originChips"), "origin", DATA ? DATA.origins : []);
-  chipGroup($("#destChips"), "dest", DATA ? DATA.presets : []);
+  renderQuick();
+  setDest(form.destObj);
+  $("#destQ").value = ""; $("#sugg").innerHTML = "";
   $("#addDlg").showModal();
 };
 bindChips($("#tripChips"), "trip", () => { $("#stayBox").hidden = form.trip !== "round"; });
 bindChips($("#monthChips"), "months");
-$("#customCode").oninput = () => { if ($("#customCode").value) $("#destChips").querySelectorAll(".chip").forEach((x) => x.classList.remove("on")); };
+// ---------- 目的地搜尋 ----------
+const byName = Object.fromEntries(PLACES.map((p) => [p[0], p]));
+const toDest = (p) => ({ name: p[0], tp: p[1], gf: p[2], country: p[4] });
+form.destObj = toDest(byName["釜山"]);
+function countryDest(c) {
+  const ps = COUNTRIES[c].main.map((n) => byName[n]).filter(Boolean);
+  return { name: ps.length > 1 ? `${c}（${ps.map((p) => p[0]).join("、")}）` : ps[0][0], tp: ps.map((p) => p[1]).join(","), gf: ps.map((p) => p[2]).join(","), country: c, all: ps.length > 1 };
+}
+function setDest(d) {
+  form.destObj = d;
+  $("#picked").innerHTML = d ? `✓ 目的地：<b>${esc(d.name)}</b>` : "";
+  document.querySelectorAll("#destChips .chip").forEach((c) => c.classList.toggle("on", c.dataset.n === d.name));
+}
+function renderQuick() {
+  const quick = ["釜山", "東京", "大阪", "首爾", "曼谷", "布拉格", "雷克雅維克"].map((n) => toDest(byName[n]));
+  quick.push(countryDest("紐西蘭"));
+  $("#destChips").innerHTML = quick.map((d, i) => `<button type="button" class="chip" data-i="${i}" data-n="${esc(d.name)}">${esc(d.all ? d.country : d.name)}</button>`).join("");
+  $("#destChips").querySelectorAll(".chip").forEach((c) => c.onclick = () => { setDest(quick[+c.dataset.i]); $("#destQ").value = ""; $("#sugg").innerHTML = ""; });
+}
+function localSearch(q) {
+  const n = q.toLowerCase();
+  const out = [];
+  for (const [c, info] of Object.entries(COUNTRIES)) {
+    if (c.includes(q) || info.alias.split(" ").some((a) => a && a.startsWith(n))) {
+      const d = countryDest(c);
+      if (d.all) out.push({ ...d, sub: "一次追蹤多個機場，找出全國最便宜的", cls: "all" });
+      PLACES.filter((p) => p[4] === c).forEach((p) => out.push({ ...toDest(p), sub: `${p[4]}・${p[2].replace(/,/g, " / ")}` }));
+    }
+  }
+  for (const p of PLACES) {
+    if (out.some((o) => o.name === p[0])) continue;
+    if (p[0].includes(q) || p[1] === q.toUpperCase() || p[2].split(",").includes(q.toUpperCase()) || p[3].split(" ").some((a) => a && a.startsWith(n)) || (n.length > 3 && p[3].includes(n))) {
+      out.push({ ...toDest(p), sub: `${p[4]}・${p[2].replace(/,/g, " / ")}` });
+    }
+  }
+  return out.slice(0, 14);
+}
+let suggItems = [], remoteTimer = null;
+function showSugg(items, note) {
+  suggItems = items;
+  $("#sugg").innerHTML = items.map((d, i) => `<button type="button" data-i="${i}" class="${d.cls || ""}">${esc(d.name)}<small>${esc(d.sub || "")}</small></button>`).join("") + (note ? `<div class="none">${note}</div>` : "");
+  $("#sugg").querySelectorAll("button").forEach((b) => b.onclick = () => {
+    const d = suggItems[+b.dataset.i];
+    setDest({ name: d.name, tp: d.tp, gf: d.gf, country: d.country });
+    $("#destQ").value = ""; $("#sugg").innerHTML = ""; $("#destQ").blur();
+  });
+}
+$("#destQ").oninput = () => {
+  const q = $("#destQ").value.trim();
+  clearTimeout(remoteTimer);
+  if (!q) { $("#sugg").innerHTML = ""; return; }
+  const local = localSearch(q);
+  const isLatin = /^[a-z\s.'-]+$/i.test(q);
+  if (/^[a-z]{3}$/i.test(q)) local.push({ name: q.toUpperCase(), tp: q.toUpperCase(), gf: q.toUpperCase(), sub: "直接用這個機場代碼" });
+  if (local.length || !isLatin) {
+    showSugg(local, local.length ? "" : "對照表裡找不到這個地方，試試輸入英文城市名（例如 Hokkaido、Nice）或 3 碼機場代碼");
+  }
+  if (isLatin && q.length >= 2) {
+    remoteTimer = setTimeout(async () => {
+      try {
+        const r = await api("places?q=" + encodeURIComponent(q));
+        if ($("#destQ").value.trim() !== q) return;
+        const remote = r.filter((x) => !local.some((l) => l.tp === x.tp)).map((x) => ({ name: x.name, tp: x.tp, gf: x.gf, sub: `${x.country}・${x.tp}${x.type === "city" ? "（城市）" : ""}` }));
+        showSugg([...local, ...remote], local.length || remote.length ? "" : "找不到，換個寫法試試");
+      } catch {}
+    }, 350);
+  }
+};
 $("#addCancel").onclick = () => $("#addDlg").close();
 $("#addForm").onsubmit = async (ev) => {
   ev.preventDefault();
-  const custom = $("#customCode").value.trim().toUpperCase();
+  if (!form.destObj) { toast("請先選目的地"); return; }
   const body = {
-    origin: form.origin, dest: custom || form.dest, destName: custom ? ($("#customName").value.trim() || custom) : undefined,
+    origin: form.origin, dest: { name: form.destObj.name.replace(/（.*）$/, ""), tp: form.destObj.tp, gf: form.destObj.gf },
     trip: form.trip, stayMin: $("#stayMin").value, stayMax: $("#stayMax").value,
     months: form.months, direct: $("#direct").checked, target: $("#target").value || null,
   };
