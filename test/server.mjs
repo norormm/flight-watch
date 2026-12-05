@@ -34,7 +34,8 @@ http.createServer(async (req, res) => {
   if (u.pathname.startsWith("/api/")) {
     const parts = u.pathname.slice(5).split("/");
     let out;
-    if (parts[0] === "state") out = await t.publicState();
+    if (parts[0] === "state") { out = await t.publicState(); out.config.isOwner = true; }
+    if (parts[0] === "users") out = [{ id: "u1", name: "男友", key: "abc123", routes: 2 }];
     res.setHeader("content-type", "application/json"); res.end(JSON.stringify(out || {})); return;
   }
   const f = path.join(pub, u.pathname === "/" ? "index.html" : u.pathname);

@@ -227,6 +227,7 @@
 <dialog id="setDlg"><div class="sheet">
   <h2>推播通知</h2>
   <div id="ntfyBox"></div>
+  <div id="shareBox"></div>
   <div class="actions">
     <button type="button" class="btn ghost" id="setClose">關閉</button>
     <button type="button" class="btn primary" id="testBtn">送一則測試通知</button>
@@ -291,15 +292,18 @@ async function api(path, opts = {}) {
   if (res.status === 401) {
     // Netlify 登入過期：請求在進到程式前就被擋（回應不是我們的 JSON），重新整理就會跳到登入頁
     if (body.error !== "需要登入") { showRelogin(); throw new Error("登入已過期"); }
-    if (body.needKey) {
-      const k = prompt("請輸入網站密鑰");
-      if (k) { setKey(k.trim()); return api(path, opts); }
-    }
+    if (body.needKey) { showKeyLogin(!!getKey()); throw new Error("登入已過期"); }
   }
   if (!res.ok) throw new Error(body.error || "連線失敗（" + res.status + "）");
   return body;
 }
 
+function showKeyLogin(wrong) {
+  $("#list").innerHTML = `<div class="empty"><div class="big">🔐</div><p>${wrong ? "密鑰不正確或已失效" : "請輸入你的使用密鑰"}</p>
+    <p style="font-size:13px">如果是朋友分享給你的，直接打開他傳給你的連結就好</p>
+    <div class="row" style="max-width:320px;margin:12px auto 0"><input type="text" id="keyInput" placeholder="密鑰" autocomplete="off" autocapitalize="off"><button class="btn primary" id="keyBtn" style="flex:none">進入</button></div></div>`;
+  $("#keyBtn").onclick = () => { const k = $("#keyInput").value.trim(); if (k) { setKey(k); load(); } };
+}
 function showRelogin() {
   // 第一次遇到先自動重新整理：Safari 還登入著 Netlify 時，會自動換到新的登入狀態
   let last = 0;
@@ -339,6 +343,7 @@ async function load() {
 
 function render() {
   const { routes, states, budget, config } = DATA;
+  if (!config.isOwner && config.userName) $(".sub").textContent = `嗨 ${config.userName}・自動檢查・跌到歷史新低就推播`;
   const n = [];
   if (!config.hasTravelpayouts) n.push("還沒設定 <b>Aviasales 金鑰</b>，暫時無法掃描所有日期。");
   if (!config.hasSerpapi) n.push("還沒設定 <b>Google Flights（SerpApi）金鑰</b>，目前只能用 Aviasales 的快取價格提醒。");
@@ -906,8 +911,37 @@ $("#settingsBtn").onclick = () => {
     <p><code>${esc(t)}</code></p>
     <p style="line-height:1.7;margin:0">3. 允許通知。之後跌到歷史新低或達到目標價時，手機會直接跳出提醒，點一下就會打開訂票頁。</p>
     <p class="hint">頻道名稱就像密碼，不要分享給別人。</p>` : `<p>還沒有設定推播頻道（NTFY_TOPIC）。</p>`;
+  $("#shareBox").innerHTML = DATA && DATA.config.isOwner ? `<h2 style="margin:22px 0 6px;font-size:18px">分享給朋友</h2>
+    <p class="hint" style="margin-top:0">每個人有自己的航線清單和推播頻道，彼此看不到。Google 查詢額度大家共用。</p>
+    <div id="userList"><div class="hint">載入中…</div></div>
+    <div class="row" style="margin-top:10px"><input type="text" id="newUserName" placeholder="名字，例如：男友" maxlength="20"><button type="button" class="btn primary" id="addUserBtn" style="flex:none">產生分享連結</button></div>` : "";
+  if (DATA && DATA.config.isOwner) { loadUsers(); $("#addUserBtn").onclick = addUser; }
   $("#setDlg").showModal();
 };
+async function loadUsers() {
+  try {
+    const users = await api("users");
+    $("#userList").innerHTML = users.length ? users.map((u) => {
+      const link = location.origin + "/?k=" + u.key;
+      return `<div class="holrow"><div class="hn"><b>${esc(u.name)}</b><small>${u.routes} 條航線</small></div>
+        <button data-copy="${esc(link)}">複製連結</button><button data-deluser="${u.id}" style="color:var(--accent)">刪除</button></div>`;
+    }).join("") : `<div class="hint">還沒有分享給任何人。</div>`;
+    $("#userList").querySelectorAll("[data-copy]").forEach((b) => b.onclick = async () => {
+      const text = `機票最低價追蹤（給你的專屬連結，不要給別人）：\n${b.dataset.copy}\n\n打開後到右上角齒輪，照著步驟裝 ntfy 收推播。`;
+      try { await navigator.clipboard.writeText(text); toast("已複製，貼到 LINE 傳給他就好"); }
+      catch { prompt("複製這段文字傳給他", text); }
+    });
+    $("#userList").querySelectorAll("[data-deluser]").forEach((b) => b.onclick = async () => {
+      if (!confirm("刪除後他的連結會失效，他的航線也會一起刪除。確定嗎？")) return;
+      try { await api("users/" + b.dataset.deluser, { method: "DELETE" }); toast("已刪除"); loadUsers(); } catch (e) { toast(e.message); }
+    });
+  } catch (e) { $("#userList").innerHTML = `<div class="hint">${esc(e.message)}</div>`; }
+}
+async function addUser() {
+  const name = $("#newUserName").value.trim() || "朋友";
+  try { await api("users", { method: "POST", body: JSON.stringify({ name }) }); $("#newUserName").value = ""; toast(`已產生 ${name} 的分享連結，按「複製連結」傳給他`); loadUsers(); }
+  catch (e) { toast(e.message); }
+}
 $("#setClose").onclick = () => $("#setDlg").close();
 $("#testBtn").onclick = async () => {
   try { const r = await api("notify-test", { method: "POST" }); toast(r.ok ? "已送出，看看手機有沒有跳通知" : "送出失敗"); }
@@ -915,6 +949,11 @@ $("#testBtn").onclick = async () => {
 };
 document.querySelectorAll("dialog").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
 
+// 分享連結 ?k=密鑰：存起來後把網址清乾淨
+try {
+  const k = new URLSearchParams(location.search).get("k");
+  if (k) { setKey(k); history.replaceState(null, "", location.pathname); }
+} catch {}
 load();
 setInterval(() => { if (document.visibilityState === "visible") load(); }, 5 * 60 * 1000);
 </script>

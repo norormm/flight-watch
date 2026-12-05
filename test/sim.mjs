@@ -461,3 +461,31 @@ console.log("FEATURES OK");
   console.log("fixed log:", res.log);
 }
 console.log("FIXED OK");
+
+// 19. 分享給朋友：各自的航線和推播
+{
+  const { createUser, userForKey, listUsers, deleteUser, runScheduledAll } = await import("../lib/core.mjs");
+  clock = new Date("2026-12-05T07:00:00Z");
+  const store = memStore(); const mf = mockFetch();
+  const env = (k) => ({ ...ENV, APP_KEY: "OWNERKEY" })[k];
+  const bf = await createUser(store, "男友");
+  assert.equal((await userForKey(store, env, "OWNERKEY")).id, "owner");
+  assert.equal((await userForKey(store, env, bf.key)).id, bf.id);
+  assert.equal(await userForKey(store, env, "nope"), null);
+  const me = new Tracker({ store, env, fetchImpl: mf.f, now: () => clock });
+  const him = new Tracker({ store, env, fetchImpl: mf.f, now: () => clock, user: bf });
+  await me.addRoute({ dest: "PUS" });
+  const hr = await him.addRoute({ dest: "TYO" });
+  assert.equal((await me.getRoutes()).length, 1); assert.equal((await him.getRoutes()).length, 1);
+  await assert.rejects(() => me.runRoute(hr.id), /找不到/);
+  await him.runRoute(hr.id, { manual: true });
+  const n = mf.calls.filter((c) => c.url.startsWith("https://ntfy.sh")).map((c) => JSON.parse(c.init.body));
+  assert.equal(n[n.length - 1].topic, bf.topic);
+  const done = await runScheduledAll({ store, env, fetchImpl: mf.f, now: () => clock });
+  console.log("scheduled all:", done);
+  assert.ok(done.some((x) => x.startsWith("owner:")));
+  await deleteUser(store, bf.id);
+  assert.equal((await listUsers(store)).length, 0);
+  assert.equal(await userForKey(store, env, bf.key), null);
+}
+console.log("SHARE OK");

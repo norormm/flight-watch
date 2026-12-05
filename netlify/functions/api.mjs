@@ -1,32 +1,34 @@
 import { getStore } from "@netlify/blobs";
-import { Tracker, HttpError } from "../../lib/core.mjs";
+import { Tracker, HttpError, listUsers, createUser, deleteUser, userForKey } from "../../lib/core.mjs";
 
 const env = (k) => Netlify.env.get(k);
 
-function authorized(req, context) {
-  if (context.user) return true; // Netlify 團隊登入保護已驗證
-  const key = env("APP_KEY");
-  if (!key) return false;
-  return req.headers.get("x-app-key") === key;
-}
-
 export default async (req, context) => {
-  if (!authorized(req, context)) {
-    return Response.json({ error: "需要登入", needKey: !!env("APP_KEY") }, { status: 401 });
-  }
-  const tracker = new Tracker({
-    store: getStore({ name: "flights", consistency: "strong" }),
-    env,
-    siteUrl: env("URL") || context.site?.url || "",
-  });
+  const store = getStore({ name: "flights", consistency: "strong" });
+  // 誰在用：Netlify 團隊登入 → 你自己；否則看密鑰（你的 APP_KEY 或朋友的分享密鑰）
+  const user = context.user ? { id: "owner" } : await userForKey(store, env, req.headers.get("x-app-key"));
+  if (!user) return Response.json({ error: "需要登入", needKey: true }, { status: 401 });
+
+  const tracker = new Tracker({ store, env, user, siteUrl: env("URL") || context.site?.url || "" });
   const url = new URL(req.url);
   const parts = url.pathname.replace(/^\/api\/?/, "").split("/").filter(Boolean);
+  const ownerOnly = () => { if (user.id !== "owner") throw new HttpError(403, "只有擁有者可以管理分享"); };
   try {
     if (req.method === "GET" && parts[0] === "places") {
       return Response.json(await tracker.searchPlaces(url.searchParams.get("q")));
     }
     if (req.method === "GET" && parts[0] === "state") {
       return Response.json(await tracker.publicState());
+    }
+    if (parts[0] === "users") {
+      ownerOnly();
+      if (req.method === "GET") {
+        const users = await listUsers(store);
+        const counts = await Promise.all(users.map(async (u) => ((await store.get(`routes:${u.id}`, { type: "json" })) || []).length));
+        return Response.json(users.map((u, i) => ({ ...u, routes: counts[i] })));
+      }
+      if (req.method === "POST") return Response.json(await createUser(store, (await req.json()).name));
+      if (req.method === "DELETE" && parts[1]) { await deleteUser(store, parts[1]); return Response.json({ ok: true }); }
     }
     if (parts[0] === "routes") {
       const id = parts[1];
