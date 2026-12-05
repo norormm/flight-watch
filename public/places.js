@@ -176,3 +176,182 @@ window.AIRLINES = [
   ["CA", "中國國際航空", "air china 國航"], ["MU", "中國東方航空", "china eastern 東航"], ["CZ", "中國南方航空", "china southern 南航"],
   ["MF", "廈門航空", "xiamen air"], ["NX", "澳門航空", "air macau"],
 ];
+
+// 全世界國家與主要機場：「國家|英文別名|代碼:城市,...」；Aviasales 與 Google 代碼不同時寫成 Aviasales/Google
+window.WORLD = [
+  // 東亞、東南亞、南亞、中亞
+  "日本|japan|TYO/NRT,HND:東京,OSA/KIX:大阪,FUK:福岡,SPK/CTS:札幌,OKA:沖繩",
+  "韓國|korea 南韓|SEL/ICN,GMP:首爾,PUS:釜山,CJU:濟州島",
+  "蒙古|mongolia|UBN:烏蘭巴托",
+  "汶萊|brunei|BWN:斯里巴卡旺",
+  "緬甸|myanmar 緬甸|RGN:仰光,MDL:曼德勒",
+  "寮國|laos|VTE:永珍,LPQ:龍坡邦",
+  "柬埔寨|cambodia|PNH:金邊,SAI:暹粒",
+  "新加坡|singapore|SIN:新加坡",
+  "東帝汶|timor-leste east timor|DIL:帝力",
+  "印度|india|DEL:新德里,BOM:孟買,BLR:班加羅爾,MAA:清奈",
+  "尼泊爾|nepal|KTM:加德滿都",
+  "不丹|bhutan|PBH:帕羅",
+  "斯里蘭卡|sri lanka 錫蘭|CMB:可倫坡",
+  "馬爾地夫|maldives|MLE:馬爾地夫",
+  "孟加拉|bangladesh|DAC:達卡",
+  "巴基斯坦|pakistan|KHI:喀拉蚩,LHE:拉合爾,ISB:伊斯蘭馬巴德",
+  "哈薩克|kazakhstan|ALA:阿拉木圖,NQZ:阿斯塔納",
+  "烏茲別克|uzbekistan|TAS:塔什干,SKD:撒馬爾罕",
+  "吉爾吉斯|kyrgyzstan|FRU:比斯凱克",
+  "塔吉克|tajikistan|DYU:杜尚別",
+  "土庫曼|turkmenistan|ASB:阿什哈巴德",
+  // 中東、高加索
+  "阿聯|uae 阿拉伯聯合大公國 阿聯酋|DXB:杜拜,AUH:阿布達比",
+  "卡達|qatar|DOH:杜哈",
+  "沙烏地阿拉伯|saudi arabia 沙烏地|RUH:利雅德,JED:吉達",
+  "阿曼|oman|MCT:馬斯開特",
+  "巴林|bahrain|BAH:麥納瑪",
+  "科威特|kuwait|KWI:科威特城",
+  "約旦|jordan 佩特拉|AMM:安曼",
+  "以色列|israel 耶路撒冷|TLV:特拉維夫",
+  "黎巴嫩|lebanon|BEY:貝魯特",
+  "伊朗|iran|THR/IKA:德黑蘭",
+  "伊拉克|iraq|BGW:巴格達",
+  "土耳其|turkey turkiye 卡帕多奇亞|IST:伊斯坦堡,AYT:安塔利亞,NAV:卡帕多奇亞（內夫謝希爾）,ASR:開塞利",
+  "喬治亞|georgia|TBS:提比里斯",
+  "亞美尼亞|armenia|EVN:葉里溫",
+  "亞塞拜然|azerbaijan|GYD:巴庫",
+  "賽普勒斯|cyprus|LCA:拉納卡,PFO:帕福斯",
+  // 歐洲
+  "英國|uk england britain|LON/LHR,LGW:倫敦,EDI:愛丁堡,MAN:曼徹斯特",
+  "愛爾蘭|ireland|DUB:都柏林",
+  "法國|france|PAR/CDG,ORY:巴黎,NCE:尼斯,LYS:里昂",
+  "德國|germany|FRA:法蘭克福,MUC:慕尼黑,BER:柏林",
+  "荷蘭|netherlands holland|AMS:阿姆斯特丹",
+  "比利時|belgium|BRU:布魯塞爾",
+  "盧森堡|luxembourg|LUX:盧森堡",
+  "瑞士|switzerland|ZRH:蘇黎世,GVA:日內瓦",
+  "奧地利|austria|VIE:維也納,SZG:薩爾斯堡",
+  "義大利|italy 意大利|ROM/FCO:羅馬,MIL/MXP:米蘭,VCE:威尼斯,NAP:拿坡里",
+  "西班牙|spain|BCN:巴塞隆納,MAD:馬德里,AGP:馬拉加",
+  "葡萄牙|portugal|LIS:里斯本,OPO:波爾圖",
+  "馬爾他|malta|MLA:馬爾他",
+  "希臘|greece|ATH:雅典,JTR:聖托里尼,JMK:米克諾斯,HER:克里特島",
+  "捷克|czech czechia|PRG:布拉格",
+  "斯洛伐克|slovakia|BTS:布拉提斯拉瓦",
+  "匈牙利|hungary|BUD:布達佩斯",
+  "波蘭|poland|WAW:華沙,KRK:克拉科夫",
+  "斯洛維尼亞|slovenia|LJU:盧比安納",
+  "克羅埃西亞|croatia|ZAG:札格瑞布,DBV:杜布羅夫尼克,SPU:斯普利特",
+  "波士尼亞|bosnia herzegovina|SJJ:塞拉耶佛",
+  "塞爾維亞|serbia|BEG:貝爾格勒",
+  "蒙特內哥羅|montenegro|TGD:波德里查,TIV:提華特",
+  "阿爾巴尼亞|albania|TIA:地拉那",
+  "北馬其頓|north macedonia|SKP:史高比耶",
+  "保加利亞|bulgaria|SOF:索菲亞",
+  "羅馬尼亞|romania|BUH/OTP:布加勒斯特",
+  "摩爾多瓦|moldova|RMO:基希涅夫",
+  "丹麥|denmark|CPH:哥本哈根",
+  "瑞典|sweden|STO/ARN:斯德哥爾摩",
+  "挪威|norway 極光|OSL:奧斯陸,TOS:特羅姆瑟,BGO:卑爾根",
+  "芬蘭|finland 聖誕老人|HEL:赫爾辛基,RVN:羅瓦涅米",
+  "冰島|iceland|REK/KEF:雷克雅維克",
+  "愛沙尼亞|estonia|TLL:塔林",
+  "拉脫維亞|latvia|RIX:里加",
+  "立陶宛|lithuania|VNO:維爾紐斯",
+  "俄羅斯|russia|MOW/SVO:莫斯科,LED:聖彼得堡",
+  "白俄羅斯|belarus|MSQ:明斯克",
+  // 非洲
+  "埃及|egypt 金字塔|CAI:開羅,HRG:赫爾格達,LXR:路克索",
+  "摩洛哥|morocco|CMN:卡薩布蘭卡,RAK:馬拉喀什",
+  "突尼西亞|tunisia|TUN:突尼斯",
+  "阿爾及利亞|algeria|ALG:阿爾及爾",
+  "南非|south africa|JNB:約翰尼斯堡,CPT:開普敦",
+  "肯亞|kenya 肯雅|NBO:奈洛比",
+  "坦尚尼亞|tanzania 吉力馬札羅|JRO:吉力馬札羅,ZNZ:尚吉巴,DAR:三蘭港",
+  "衣索比亞|ethiopia|ADD:阿迪斯阿貝巴",
+  "盧安達|rwanda|KGL:吉佳利",
+  "烏干達|uganda|EBB:恩德培",
+  "模里西斯|mauritius|MRU:模里西斯",
+  "塞席爾|seychelles|SEZ:塞席爾",
+  "馬達加斯加|madagascar|TNR:安塔那那利佛",
+  "奈及利亞|nigeria|LOS:拉哥斯",
+  "迦納|ghana|ACC:阿克拉",
+  "塞內加爾|senegal|DSS:達卡（塞內加爾）",
+  "納米比亞|namibia|WDH:溫荷克",
+  "波札那|botswana|GBE:嘉柏隆里",
+  "尚比亞|zambia|LUN:路沙卡,LVI:利文斯頓",
+  "辛巴威|zimbabwe 維多利亞瀑布|VFA:維多利亞瀑布,HRE:哈拉雷",
+  "莫三比克|mozambique|MPM:馬布多",
+  "史瓦帝尼|eswatini swaziland|SHO:曼齊尼",
+  // 美洲
+  "美國|usa america 美西 美東|LAX:洛杉磯,SFO:舊金山,SEA:西雅圖,NYC/JFK,EWR:紐約",
+  "加拿大|canada|YVR:溫哥華,YTO/YYZ:多倫多,YMQ/YUL:蒙特婁",
+  "墨西哥|mexico|MEX:墨西哥城,CUN:坎昆",
+  "古巴|cuba|HAV:哈瓦那",
+  "牙買加|jamaica|MBJ:蒙特哥灣,KIN:京斯敦",
+  "多明尼加|dominican republic|PUJ:蓬塔卡納,SDQ:聖多明哥",
+  "巴哈馬|bahamas|NAS:拿索",
+  "波多黎各|puerto rico|SJU:聖胡安",
+  "瓜地馬拉|guatemala|GUA:瓜地馬拉市",
+  "貝里斯|belize|BZE:貝里斯市",
+  "宏都拉斯|honduras|SAP:聖佩德羅蘇拉",
+  "薩爾瓦多|el salvador|SAL:聖薩爾瓦多",
+  "尼加拉瓜|nicaragua|MGA:馬拿瓜",
+  "哥斯大黎加|costa rica|SJO:聖荷西（哥斯大黎加）",
+  "巴拿馬|panama|PTY:巴拿馬市",
+  "海地|haiti|PAP:太子港",
+  "聖露西亞|saint lucia|UVF:聖露西亞",
+  "聖文森|saint vincent|SVD:聖文森",
+  "聖克里斯多福|saint kitts nevis|SKB:聖克里斯多福",
+  "巴西|brazil|SAO/GRU:聖保羅,RIO/GIG:里約熱內盧",
+  "阿根廷|argentina|BUE/EZE:布宜諾斯艾利斯",
+  "智利|chile|SCL:聖地牙哥",
+  "秘魯|peru 馬丘比丘|LIM:利馬,CUZ:庫斯科",
+  "哥倫比亞|colombia|BOG:波哥大,MDE:麥德林",
+  "厄瓜多|ecuador 加拉巴哥|UIO:基多,GPS:加拉巴哥群島",
+  "玻利維亞|bolivia 天空之鏡|VVI:聖克魯斯,LPB:拉巴斯",
+  "巴拉圭|paraguay|ASU:亞松森",
+  "烏拉圭|uruguay|MVD:蒙特維多",
+  "委內瑞拉|venezuela|CCS:卡拉卡斯",
+  // 大洋洲
+  "澳洲|australia 澳大利亞|SYD:雪梨,MEL:墨爾本,BNE:布里斯本",
+  "紐西蘭|new zealand nz 新西蘭|AKL:奧克蘭,CHC:基督城,ZQN:皇后鎮,WLG:威靈頓",
+  "斐濟|fiji|NAN:南地",
+  "大溪地|tahiti french polynesia 法屬玻里尼西亞|PPT:帕皮提",
+  "新喀里多尼亞|new caledonia|NOU:努美阿",
+  "萬那杜|vanuatu|VLI:維拉港",
+  "薩摩亞|samoa|APW:阿皮亞",
+  "東加|tonga|TBU:努瓜婁發",
+  "巴布亞紐幾內亞|papua new guinea|POM:莫士比港",
+  "索羅門群島|solomon islands|HIR:荷尼阿拉",
+  "馬紹爾群島|marshall islands|MAJ:馬久羅",
+  "吐瓦魯|tuvalu|FUN:富納富提",
+  "諾魯|nauru|INU:諾魯",
+  "密克羅尼西亞|micronesia|PNI:波納佩",
+  "帛琉|palau|ROR:帛琉",
+  "關島|guam|GUM:關島",
+  "塞班|saipan northern mariana|SPN:塞班島",
+];
+(function mergeWorld() {
+  for (const row of window.WORLD) {
+    const [zh, alias, list] = row.split("|");
+    const cities = list.split(",").reduce((acc, part) => {
+      // 「TYO/NRT,HND:東京」這種格式裡 Google 代碼也用逗號，要接回去
+      if (!part.includes(":") && acc.length) { acc[acc.length - 1].pre += "," + part; return acc; }
+      if (!part.includes(":")) { acc.push({ pre: part, name: null }); return acc; }
+      const [pre, name] = part.split(":");
+      if (acc.length && acc[acc.length - 1].name === null) { acc[acc.length - 1].pre += "," + pre; acc[acc.length - 1].name = name; }
+      else acc.push({ pre, name });
+      return acc;
+    }, []).filter((c) => c.name);
+    const names = [];
+    for (const c of cities) {
+      const [tp, gfRaw] = c.pre.includes("/") ? c.pre.split("/") : [c.pre, c.pre];
+      const gf = gfRaw || tp;
+      const exist = window.PLACES.find((p) => p[0] === c.name || p[1] === tp);
+      if (exist) { names.push(exist[0]); if (!exist[4]) exist[4] = zh; continue; }
+      window.PLACES.push([c.name, tp, gf, alias, zh]);
+      names.push(c.name);
+    }
+    const cur = window.COUNTRIES[zh];
+    if (cur) { if (!cur.alias.includes(alias)) cur.alias += " " + alias; }
+    else window.COUNTRIES[zh] = { alias, main: names.slice(0, 4) };
+  }
+})();
