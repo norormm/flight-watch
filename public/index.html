@@ -63,6 +63,7 @@
   .strip{display:flex;align-items:flex-end;height:64px;position:relative;overflow:hidden}
   .strip .b{flex:1 1 0;min-width:0;background:#D9CFBE;border-radius:2px 2px 0 0;cursor:pointer;border-right:1px solid var(--card)}
   .strip .b.cheap{background:var(--accent)}
+  .strip .b.g{background:var(--sky)}
   .strip .b.none{background:transparent;border-bottom:1px dashed var(--line)}
   .strip-axis{position:relative;height:16px;font-size:11px;color:var(--muted);margin-top:4px}
   .strip-axis span{position:absolute;top:0;transform:translateX(-2px);white-space:nowrap}
@@ -376,7 +377,8 @@ function routeCard(r, s) {
     strip.addEventListener("click", (ev) => {
       const b = ev.target.closest(".b"); if (!b || !b.dataset.d) return;
       const x = JSON.parse(b.dataset.d);
-      tip.innerHTML = `${dateLabel(x.date, x.returnDate)}：<b>NT$${fmt(x.price)}</b>${r.dest.tp.includes(",") && x.to ? "・飛 " + esc(x.to) : ""}${x.airline ? "・" + esc(x.airline) : ""}${x.link ? `　<a href="${esc(x.link)}" target="_blank" rel="noopener">查看</a>` : ""}`;
+      const srcTxt = x.src === "g" ? `（Google，${Math.max(0, Math.round((Date.now() - new Date(x.t)) / 86400000))} 天前查）` : "（Aviasales 參考價）";
+      tip.innerHTML = `${dateLabel(x.date, x.returnDate)}：<b>NT$${fmt(x.price)}</b>${srcTxt}${r.dest.tp.includes(",") && x.to ? "・飛 " + esc(x.to) : ""}${x.airline ? "・" + esc(x.airline) : ""}${x.link ? `　<a href="${esc(x.link)}" target="_blank" rel="noopener">查看</a>` : ""}`;
     });
   }
   return el;
@@ -398,9 +400,17 @@ function bagHtml(g) {
 }
 
 function stripHtml(r, s) {
-  const list = s.lastScan && s.lastScan.byDate;
-  if (!list || !list.length) return "";
-  const map = new Map(list.map((x) => [x.date, x]));
+  // 合併 Aviasales 掃描結果和 Google 查過的日期（Google 的價格比較準，同一天以較低者顯示）
+  const map = new Map(((s.lastScan && s.lastScan.byDate) || []).filter((x) => x.date > DATA.today).map((x) => [x.date, { ...x, src: "a" }]));
+  let gCount = 0;
+  for (const g of s.gDates || []) {
+    if (g.d <= DATA.today) continue;
+    gCount++;
+    const cur = map.get(g.d);
+    if (!cur || g.p <= cur.price) map.set(g.d, { date: g.d, returnDate: g.r, price: g.p, airline: g.airline, to: g.to, link: g.url, src: "g", t: g.t });
+  }
+  const list = [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
+  if (!list.length) return "";
   const start = r.dateFrom && r.dateFrom > DATA.today ? (() => { const d = new Date(r.dateFrom + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })() : DATA.today;
   const days = r.dateTo ? Math.max(1, Math.round((new Date(r.dateTo) - new Date(start)) / 86400000)) : r.months * 31;
   const prices = list.map((x) => x.price);
@@ -416,13 +426,13 @@ function stripHtml(r, s) {
     const x = map.get(key);
     if (!x) { bars += `<div class="b none" style="height:4px"></div>`; continue; }
     const h = max === min ? 60 : 18 + 82 * (x.price - min) / (max - min);
-    bars += `<div class="b ${cheapSet.has(key) ? "cheap" : ""}" style="height:${h}%" data-d='${esc(JSON.stringify(x))}'></div>`;
+    bars += `<div class="b ${cheapSet.has(key) ? "cheap" : x.src === "g" ? "g" : ""}" style="height:${h}%" data-d='${esc(JSON.stringify(x))}'></div>`;
   }
   const multi = r.dest.tp.includes(",");
   const top = sorted.slice(0, 3).map((x) => `<a ${x.link ? `href="${esc(x.link)}" target="_blank" rel="noopener"` : ""}><b>NT$${fmt(x.price)}${multi && x.to ? ` <small style="font-weight:600">${esc(x.to)}</small>` : ""}</b>${dateLabel(x.date, x.returnDate)}</a>`).join("");
   return `
-    <div class="section-t"><span>每天最低價（點長條看日期）</span><span>${list.length} 天有資料</span></div>
-    ${r.needBag ? `<div class="hint" style="margin:-4px 0 8px">這裡是 Aviasales 參考價，已排除廉航，但不確定含不含託運；上面的大字價格才是 Google 確認過含託運的。</div>` : ""}
+    <div class="section-t"><span>每天最低價（點長條看日期）</span><span>${list.length} 天有資料${gCount ? `・<span style="color:var(--sky)">藍色</span>是 Google` : ""}</span></div>
+    ${r.needBag ? `<div class="hint" style="margin:-4px 0 8px">灰色長條是 Aviasales 參考價，已排除廉航，但不確定含不含託運；藍色和上面的大字價格是 Google 確認過含託運的。</div>` : ""}
     <div class="strip">${bars}</div>
     <div class="strip-axis">${axis.filter((a) => a.pos < 94).map((a) => `<span style="left:${a.pos.toFixed(2)}%">${a.label}</span>`).join("")}</div>
     <div class="tip"></div>

@@ -217,7 +217,7 @@ console.log("ROUND2 OK");
   const res = await t.runRoute(r.id, { manual: true });
   assert.ok(res.state.lastScan.byDate.length > 0);
   assert.ok(res.state.lastScan.byDate.every((x) => x.date >= "2027-02-01" && x.date <= "2027-02-20"), "window respected");
-  const tpMonths = new Set(mf.calls.filter((c) => c.url.includes("travelpayouts")).map((c) => new URL(c.url).searchParams.get("departure_at")));
+  const tpMonths = new Set(mf.calls.filter((c) => c.url.includes("travelpayouts") && !c.url.includes("month-matrix")).map((c) => new URL(c.url).searchParams.get("departure_at")));
   assert.deepEqual([...tpMonths], ["2027-02"]);
   assert.ok(res.state.lastGoogle.d >= "2027-02-01");
   // 改設定 → 重置紀錄
@@ -315,3 +315,28 @@ console.log("ROBUST OK");
   assert.ok(!g[0].includes(","), "single airport first");
 }
 console.log("BAGFILTER OK");
+
+// 14. month-matrix 加查、Google 日期累積、彈性日期月份輪替
+{
+  clock = new Date("2026-12-05T07:00:00Z");
+  const mf = mockFetch(); const orig = mf.f;
+  const f2 = async (url, init) => {
+    if (url.includes("month-matrix")) {
+      mf.calls.push({ url, init });
+      const u = new URL(url); const m = u.searchParams.get("month").slice(0, 7);
+      return { ok: true, status: 200, json: async () => ({ success: true, data: [2, 4, 6].map((d) => ({ depart_date: `${m}-${String(d).padStart(2, "0")}`, return_date: null, value: 3333, number_of_changes: 0, destination: "PUS" })) }) };
+    }
+    return orig(url, init);
+  };
+  const t = new Tracker({ store: memStore(), env: (k) => ENV[k], fetchImpl: f2, now: () => clock });
+  const r = await t.addRoute({ dest: "PUS" });
+  const res = await t.runRoute(r.id, { manual: true });
+  const mm = res.state.lastScan.byDate.filter((x) => x.price === 3333);
+  assert.ok(mm.length >= 10, "month-matrix rows merged"); assert.match(mm[0].link, /^https:\/\/www\.aviasales\.com\/search\/TPE\d{4}PUS1$/);
+  assert.equal(res.state.gDates.length, 1);
+  // 指定航空公司時不用 month-matrix
+  const before = mf.calls.filter((c) => c.url.includes("month-matrix")).length;
+  const r2 = await t.addRoute({ dest: "PUS", airlines: ["BR"] }); await t.runRoute(r2.id, { manual: true });
+  assert.equal(mf.calls.filter((c) => c.url.includes("month-matrix")).length, before);
+}
+console.log("COVERAGE OK");
