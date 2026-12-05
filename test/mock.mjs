@@ -1,0 +1,52 @@
+// 測試用：模擬 Netlify Blobs 與外部 API
+export function memStore() {
+  const m = new Map();
+  return {
+    m,
+    async get(k, o = {}) { if (!m.has(k)) return null; const v = m.get(k); return o.type === "json" ? JSON.parse(v) : v; },
+    async setJSON(k, v) { m.set(k, JSON.stringify(v)); return { modified: true }; },
+    async delete(k) { m.delete(k); },
+  };
+}
+
+export function mockFetch(opts = {}) {
+  const calls = [];
+  const state = { googlePrice: opts.googlePrice ?? 4200, tpBase: opts.tpBase ?? 4000, serpLeft: opts.serpLeft ?? 240, tpEmpty: !!opts.tpEmpty };
+  const f = async (url, init = {}) => {
+    calls.push({ url, init });
+    const u = new URL(url);
+    const json = (o, status = 200) => ({ ok: status < 400, status, json: async () => o });
+    if (u.host === "api.travelpayouts.com") {
+      if (state.tpEmpty) return json({ success: true, data: u.pathname.includes("grouped") ? {} : [] });
+      const ym = u.searchParams.get("departure_at");
+      const [y, mo] = ym.split("-").map(Number);
+      const days = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+      const out = [];
+      for (let d = 1; d <= days; d += 2) {
+        const date = `${ym}-${String(d).padStart(2, "0")}`;
+        const price = state.tpBase + ((d * 37 + mo * 11) % 23) * 120;
+        const rec = { origin: "TPE", destination: "PUS", price, airline: "BR", transfers: 0, departure_at: date + "T08:00:00+08:00", link: `/search/TPE${d}PUS1` };
+        if (u.searchParams.get("return_at")) {
+          const ret = new Date(date + "T00:00:00Z"); ret.setUTCDate(ret.getUTCDate() + 4);
+          rec.return_at = ret.toISOString().slice(0, 10) + "T20:00:00+09:00";
+        }
+        out.push(rec);
+      }
+      if (u.pathname.includes("grouped")) return json({ success: true, data: Object.fromEntries(out.map((x) => [x.departure_at.slice(0, 10), x])) });
+      return json({ success: true, data: out });
+    }
+    if (u.host === "serpapi.com" && u.pathname === "/account.json") return json({ total_searches_left: state.serpLeft });
+    if (u.host === "serpapi.com") {
+      state.serpLeft--;
+      return json({
+        search_metadata: { google_flights_url: "https://www.google.com/travel/flights?test=1" },
+        best_flights: [{ price: state.googlePrice, total_duration: 140, flights: [{ airline: "長榮航空" }] }],
+        other_flights: [{ price: state.googlePrice + 900, flights: [{ airline: "台灣虎航" }, { airline: "釜山航空" }] }],
+        price_insights: { lowest_price: state.googlePrice, price_level: "typical", typical_price_range: [3800, 5200], price_history: [[1764000000, 4600], [1764600000, 4400]] },
+      });
+    }
+    if (u.host === "ntfy.sh") return json({ id: "x" });
+    throw new Error("unexpected fetch " + url);
+  };
+  return { f, calls, state };
+}

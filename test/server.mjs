@@ -1,0 +1,36 @@
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { Tracker } from "../lib/core.mjs";
+import { memStore, mockFetch } from "./mock.mjs";
+
+const ENV = { TRAVELPAYOUTS_TOKEN: "t", SERPAPI_KEY: "k", NTFY_TOPIC: "fish-jipiao-demo123" };
+let clock = new Date("2026-11-20T03:00:00Z");
+const store = memStore(); const mf = mockFetch();
+const t = new Tracker({ store, env: (k) => ENV[k], fetchImpl: mf.f, now: () => clock });
+// 造 15 天的歷史
+const a = await t.addRoute({ dest: "PUS", trip: "oneway" });
+const b = await t.addRoute({ dest: "PRG", trip: "round", stayMin: 7, stayMax: 10, months: 6, target: 22000 });
+for (let i = 0; i < 15; i++) {
+  mf.state.googlePrice = 4600 - i * 40 + (i % 4) * 90; mf.state.tpBase = 4300 - i * 35;
+  await t.runRoute(a.id, { manual: true });
+  clock = new Date(clock.getTime() + 86400e3);
+}
+mf.state.tpEmpty = true; mf.state.googlePrice = 23800;
+await t.runRoute(b.id, { manual: true });
+mf.state.tpEmpty = false;
+clock = new Date();
+t.now = () => clock;
+
+const pub = path.resolve("public");
+http.createServer(async (req, res) => {
+  const u = new URL(req.url, "http://x");
+  if (u.pathname.startsWith("/api/")) {
+    const parts = u.pathname.slice(5).split("/");
+    let out;
+    if (parts[0] === "state") out = await t.publicState();
+    res.setHeader("content-type", "application/json"); res.end(JSON.stringify(out || {})); return;
+  }
+  const f = path.join(pub, u.pathname === "/" ? "index.html" : u.pathname);
+  if (fs.existsSync(f)) { res.end(fs.readFileSync(f)); } else { res.statusCode = 404; res.end(); }
+}).listen(8787, () => console.log("ready"));

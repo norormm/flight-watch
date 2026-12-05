@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>機票最低價</title>
+<meta name="theme-color" content="#F4EFE6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="機票最低價">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<style>
+  :root{
+    --bg:#F4EFE6; --card:#FFFDF8; --ink:#1E2A3A; --muted:#7A7F87; --line:#E6DFD2;
+    --accent:#E2583E; --accent-soft:#FBE3DC; --good:#2F8F6B; --good-soft:#DDF0E7;
+    --warn:#B7791F; --warn-soft:#F8EBD3; --sky:#3C6E9F; --sky-soft:#E1EAF3;
+    --r:18px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+    -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 16px 120px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;margin:4px 4px 18px}
+  h1{font-size:28px;letter-spacing:.02em;margin:0;font-weight:800}
+  .sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .icon-btn{border:0;background:var(--card);width:42px;height:42px;border-radius:50%;font-size:18px;
+    box-shadow:0 1px 0 var(--line);cursor:pointer;color:var(--ink)}
+  .notice{background:var(--warn-soft);color:#7a5413;border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:12px;line-height:1.55}
+  .notice b{color:#5c3e0c}
+  .budget{display:flex;gap:8px;flex-wrap:wrap;margin:0 2px 14px}
+  .pill{font-size:12px;padding:5px 10px;border-radius:999px;background:var(--card);color:var(--muted);border:1px solid var(--line)}
+  .card{background:var(--card);border-radius:var(--r);padding:18px 18px 14px;margin-bottom:14px;border:1px solid var(--line)}
+  .route-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .route-name{font-size:20px;font-weight:800;letter-spacing:.01em}
+  .route-name .arrow{color:var(--accent);margin:0 4px}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .tag{font-size:12px;color:var(--muted);background:var(--bg);padding:3px 8px;border-radius:8px}
+  .menu-btn{border:0;background:none;font-size:20px;color:var(--muted);padding:2px 6px;cursor:pointer}
+  .price-row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:16px 0 4px}
+  .price{font-size:38px;font-weight:800;letter-spacing:-.01em;line-height:1}
+  .price small{font-size:15px;font-weight:600;color:var(--muted);margin-right:4px;letter-spacing:0}
+  .price-meta{font-size:14px;color:var(--ink);margin-top:8px;line-height:1.5}
+  .price-meta .m{color:var(--muted)}
+  .lvl{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px;margin-left:6px;vertical-align:2px}
+  .lvl.low{background:var(--good-soft);color:var(--good)} .lvl.typical{background:var(--sky-soft);color:var(--sky)} .lvl.high{background:var(--accent-soft);color:var(--accent)}
+  .book{flex:none;text-decoration:none;background:var(--ink);color:#fff;font-weight:700;font-size:14px;padding:11px 16px;border-radius:12px}
+  .lowest{background:var(--accent-soft);color:#8f2f1c;border-radius:12px;padding:9px 12px;font-size:13px;margin-top:12px;line-height:1.5}
+  .lowest b{font-size:15px}
+  .lowest .d{display:block;font-size:12px;opacity:.85}
+  .section-t{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:18px 0 8px;display:flex;justify-content:space-between}
+  .strip{display:flex;align-items:flex-end;height:64px;position:relative;overflow:hidden}
+  .strip .b{flex:1 1 0;min-width:0;background:#D9CFBE;border-radius:2px 2px 0 0;cursor:pointer;border-right:1px solid var(--card)}
+  .strip .b.cheap{background:var(--accent)}
+  .strip .b.none{background:transparent;border-bottom:1px dashed var(--line)}
+  .strip-axis{position:relative;height:16px;font-size:11px;color:var(--muted);margin-top:4px}
+  .strip-axis span{position:absolute;top:0;transform:translateX(-2px);white-space:nowrap}
+  .tip{font-size:13px;margin-top:8px;min-height:20px;color:var(--ink)}
+  .tip a{color:var(--sky)}
+  .top3{display:flex;gap:8px;margin-top:10px;overflow-x:auto}
+  .top3 a{flex:none;text-decoration:none;color:var(--ink);background:var(--bg);border-radius:12px;padding:8px 10px;font-size:12px;line-height:1.4}
+  .top3 a b{font-size:14px;display:block}
+  svg.trend{width:100%;height:110px;display:block}
+  .legend{display:flex;gap:14px;font-size:11px;color:var(--muted);margin-top:4px}
+  .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:4px}
+  .foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+  .btn{border:0;border-radius:12px;padding:9px 14px;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit}
+  .btn.ghost{background:var(--bg);color:var(--ink)}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn:disabled{opacity:.5}
+  .log{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6}
+  .empty{text-align:center;padding:40px 20px;color:var(--muted)}
+  .empty .big{font-size:44px}
+  .fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 20px);
+    background:var(--ink);color:#fff;border:0;border-radius:999px;padding:15px 26px;font-size:16px;font-weight:800;
+    box-shadow:0 10px 24px rgba(30,42,58,.25);cursor:pointer;font-family:inherit}
+  dialog{border:0;border-radius:22px 22px 0 0;padding:0;width:100%;max-width:560px;margin:auto auto 0;background:var(--card);color:var(--ink)}
+  dialog::backdrop{background:rgba(30,42,58,.35)}
+  .sheet{padding:22px 18px calc(env(safe-area-inset-bottom) + 18px)}
+  .sheet h2{margin:0 0 14px;font-size:20px}
+  label.f{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:14px 0 6px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 13px;font-size:14px;cursor:pointer;font-family:inherit;color:var(--ink)}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  input[type=text],input[type=number]{width:100%;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;font-family:inherit;color:var(--ink)}
+  .row{display:flex;gap:10px;align-items:center}
+  .row>*{flex:1}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
+  .actions{display:flex;gap:10px;margin-top:20px}
+  .actions .btn{flex:1;padding:13px}
+  .toggle{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:15px}
+  .toggle input{width:20px;height:20px}
+  code{background:var(--bg);padding:3px 7px;border-radius:6px;font-size:14px;word-break:break-all}
+  .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%);background:var(--ink);color:#fff;
+    padding:10px 16px;border-radius:12px;font-size:14px;z-index:99;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
+  .toast.show{opacity:1}
+  .spin{display:inline-block;animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>機票最低價</h1>
+      <div class="sub">每小時自動檢查・跌到歷史新低就推播</div>
+    </div>
+    <button class="icon-btn" id="settingsBtn" aria-label="通知設定">🔔</button>
+  </header>
+  <div id="notices"></div>
+  <div class="budget" id="budget"></div>
+  <div id="list"><div class="empty"><span class="spin">✈️</span><br>載入中…</div></div>
+</div>
+<button class="fab" id="addBtn">＋ 新增航線</button>
+
+<dialog id="addDlg"><form class="sheet" id="addForm" method="dialog">
+  <h2>新增追蹤航線</h2>
+  <label class="f">出發</label>
+  <div class="chips" id="originChips"></div>
+  <label class="f">目的地</label>
+  <div class="chips" id="destChips"></div>
+  <div class="row" style="margin-top:10px">
+    <input type="text" id="customCode" placeholder="其他：機場代碼，例如 FUK" maxlength="3" autocapitalize="characters">
+    <input type="text" id="customName" placeholder="顯示名稱，例如 福岡" maxlength="20">
+  </div>
+  <label class="f">票種</label>
+  <div class="chips" id="tripChips">
+    <button type="button" class="chip on" data-v="oneway">單程</button>
+    <button type="button" class="chip" data-v="round">來回</button>
+  </div>
+  <div id="stayBox" hidden>
+    <label class="f">停留天數</label>
+    <div class="row"><input type="number" id="stayMin" value="3" min="1" max="60" inputmode="numeric"><span style="flex:none">到</span><input type="number" id="stayMax" value="5" min="1" max="60" inputmode="numeric"><span style="flex:none">天</span></div>
+  </div>
+  <label class="f">出發日期範圍</label>
+  <div class="chips" id="monthChips">
+    <button type="button" class="chip" data-v="3">未來 3 個月</button>
+    <button type="button" class="chip on" data-v="6">未來 6 個月</button>
+    <button type="button" class="chip" data-v="12">未來 12 個月</button>
+  </div>
+  <label class="toggle"><input type="checkbox" id="direct"> 只要直飛</label>
+  <label class="f">目標價（選填）</label>
+  <input type="number" id="target" placeholder="例如 3500，低於這個價格也會提醒" inputmode="numeric">
+  <div class="hint">不管有沒有設目標價，只要出現歷史新低都會推播。</div>
+  <div class="actions">
+    <button type="button" class="btn ghost" id="addCancel">取消</button>
+    <button type="submit" class="btn primary" id="addSubmit">開始追蹤</button>
+  </div>
+</form></dialog>
+
+<dialog id="setDlg"><div class="sheet">
+  <h2>推播通知</h2>
+  <div id="ntfyBox"></div>
+  <div class="actions">
+    <button type="button" class="btn ghost" id="setClose">關閉</button>
+    <button type="button" class="btn primary" id="testBtn">送一則測試通知</button>
+  </div>
+</div></dialog>
+
+<dialog id="editDlg"><div class="sheet">
+  <h2 id="editTitle">航線設定</h2>
+  <label class="f">目標價（留空代表不設）</label>
+  <input type="number" id="editTarget" inputmode="numeric">
+  <label class="toggle"><input type="checkbox" id="editActive"> 自動追蹤中</label>
+  <div class="actions">
+    <button type="button" class="btn ghost" id="editDelete" style="color:var(--accent)">刪除航線</button>
+    <button type="button" class="btn primary" id="editSave">儲存</button>
+  </div>
+</div></dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const fmt = (n) => Number(n).toLocaleString("en-US");
+let DATA = null;
+const WEEK = "日一二三四五六";
+
+function getKey() { try { return localStorage.getItem("appKey") || ""; } catch { return ""; } }
+function setKey(k) { try { localStorage.setItem("appKey", k); } catch {} }
+
+async function api(path, opts = {}) {
+  const res = await fetch("/api/" + path, {
+    ...opts,
+    headers: { "Content-Type": "application/json", "x-app-key": getKey(), ...(opts.headers || {}) },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    const k = prompt("請輸入網站密鑰");
+    if (k) { setKey(k.trim()); return api(path, opts); }
+  }
+  if (!res.ok) throw new Error(body.error || "連線失敗（" + res.status + "）");
+  return body;
+}
+
+function toast(msg, ms = 2600) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), ms);
+}
+function md(d) { const [, m, dd] = d.split("-"); return `${+m}/${+dd}`; }
+function mdw(d) { return `${md(d)}（${WEEK[new Date(d + "T00:00:00Z").getUTCDay()]}）`; }
+function dateLabel(d, r) { return r ? `${mdw(d)} 去・${mdw(r)} 回` : `${mdw(d)} 出發`; }
+function ago(iso) {
+  if (!iso) return "還沒檢查過";
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 1) return "剛剛檢查"; if (m < 60) return `${m} 分鐘前檢查`;
+  const h = Math.round(m / 60); if (h < 24) return `${h} 小時前檢查`;
+  return `${Math.round(h / 24)} 天前檢查`;
+}
+const LVL = { low: "偏低", typical: "一般", high: "偏高" };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function load() {
+  try {
+    DATA = await api("state");
+    render();
+  } catch (e) {
+    $("#list").innerHTML = `<div class="empty"><div class="big">😵</div>${esc(e.message)}</div>`;
+  }
+}
+
+function render() {
+  const { routes, states, budget, config } = DATA;
+  const n = [];
+  if (!config.hasTravelpayouts) n.push("還沒設定 <b>Aviasales 金鑰</b>，暫時無法掃描所有日期。");
+  if (!config.hasSerpapi) n.push("還沒設定 <b>Google Flights（SerpApi）金鑰</b>，目前只能用 Aviasales 的快取價格提醒。");
+  if (!config.ntfyTopic) n.push("還沒設定推播頻道，跌價時不會通知你。");
+  $("#notices").innerHTML = n.map((x) => `<div class="notice">${x}</div>`).join("");
+  $("#budget").innerHTML = budget && budget.enabled
+    ? `<span class="pill">Google 查詢・今天 ${budget.usedToday}/${budget.capToday} 次</span><span class="pill">本月剩 ${budget.left} 次</span>`
+    : "";
+  if (!routes.length) {
+    $("#list").innerHTML = `<div class="empty"><div class="big">🧳</div><p>還沒有追蹤的航線</p><p style="font-size:13px">按下方「新增航線」，例如桃園→釜山</p></div>`;
+    return;
+  }
+  $("#list").innerHTML = "";
+  for (const r of routes) $("#list").appendChild(routeCard(r, states[r.id] || { history: [] }));
+}
+
+function routeCard(r, s) {
+  const el = document.createElement("div");
+  el.className = "card";
+  const g = s.lastGoogle;
+  const low = s.lowGoogle;
+  const scanBest = s.lastScan && s.lastScan.byDate && s.lastScan.byDate.length
+    ? [...s.lastScan.byDate].sort((a, b) => a.price - b.price)[0] : null;
+  const tags = [r.trip === "round" ? `來回 ${r.stayMin}–${r.stayMax} 天` : "單程", `未來 ${r.months} 個月`];
+  if (r.direct) tags.push("只看直飛");
+  if (r.target) tags.push(`目標 NT$${fmt(r.target)}`);
+  if (r.active === false) tags.push("已暫停");
+
+  let priceHtml;
+  if (g) {
+    const meta = [g.airline, g.stops === 0 ? "直飛" : g.stops ? `轉機 ${g.stops} 次` : ""].filter(Boolean).join("・");
+    priceHtml = `
+      <div class="price-row">
+        <div>
+          <div class="price"><small>NT$</small>${fmt(g.p)}${g.level ? `<span class="lvl ${g.level}">${LVL[g.level] || g.level}</span>` : ""}</div>
+          <div class="price-meta">${dateLabel(g.d, g.r)}${meta ? `<br><span class="m">${esc(meta)}</span>` : ""}${g.typical ? `<br><span class="m">這天的一般價 NT$${fmt(g.typical[0])}–${fmt(g.typical[1])}</span>` : ""}</div>
+        </div>
+        <a class="book" href="${esc(g.url)}" target="_blank" rel="noopener">去訂票</a>
+      </div>`;
+  } else if (scanBest) {
+    priceHtml = `
+      <div class="price-row">
+        <div>
+          <div class="price"><small>NT$</small>${fmt(scanBest.price)}</div>
+          <div class="price-meta">${dateLabel(scanBest.date, scanBest.returnDate)}<br><span class="m">Aviasales 快取價，Google 尚未確認</span></div>
+        </div>
+        ${scanBest.link ? `<a class="book" href="${esc(scanBest.link)}" target="_blank" rel="noopener">查看</a>` : ""}
+      </div>`;
+  } else {
+    priceHtml = `<div class="price-meta" style="margin:16px 0 4px" >還沒有價格資料${s.lastRunAt ? "" : "，按「立即檢查」開始"}</div>`;
+  }
+
+  el.innerHTML = `
+    <div class="route-h">
+      <div>
+        <div class="route-name">${esc(r.origin.name)}<span class="arrow">→</span>${esc(r.dest.name)}</div>
+        <div class="tags">${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+      </div>
+      <button class="menu-btn" data-act="edit" aria-label="設定">⋯</button>
+    </div>
+    ${priceHtml}
+    ${low ? `<div class="lowest">🏆 歷史最低 <b>NT$${fmt(low.p)}</b><span class="d">${dateLabel(low.d, low.r)}・${md(low.t.slice(0, 10))} 記錄到</span></div>` : ""}
+    ${stripHtml(r, s)}
+    ${trendHtml(s)}
+    ${s.lastLog && s.lastLog.length ? `<div class="log">${s.lastLog.map(esc).join("<br>")}</div>` : ""}
+    ${s.lastError ? `<div class="log" style="color:var(--accent)">${esc(s.lastError)}</div>` : ""}
+    <div class="foot"><span>${ago(s.lastRunAt)}</span><button class="btn ghost" data-act="run">立即檢查</button></div>`;
+
+  el.querySelector('[data-act="run"]').onclick = async (ev) => {
+    const b = ev.currentTarget; b.disabled = true; b.innerHTML = '<span class="spin">⟳</span> 檢查中';
+    try { const res = await api(`routes/${r.id}/run`, { method: "POST" }); toast(res.log.slice(-1)[0] || "完成"); await load(); }
+    catch (e) { toast(e.message); b.disabled = false; b.textContent = "立即檢查"; }
+  };
+  el.querySelector('[data-act="edit"]').onclick = () => openEdit(r);
+  const strip = el.querySelector(".strip");
+  if (strip) {
+    const tip = el.querySelector(".tip");
+    strip.addEventListener("click", (ev) => {
+      const b = ev.target.closest(".b"); if (!b || !b.dataset.d) return;
+      const x = JSON.parse(b.dataset.d);
+      tip.innerHTML = `${dateLabel(x.date, x.returnDate)}：<b>NT$${fmt(x.price)}</b>${x.airline ? "・" + esc(x.airline) : ""}${x.link ? `　<a href="${esc(x.link)}" target="_blank" rel="noopener">查看</a>` : ""}`;
+    });
+  }
+  return el;
+}
+
+function stripHtml(r, s) {
+  const list = s.lastScan && s.lastScan.byDate;
+  if (!list || !list.length) return "";
+  const map = new Map(list.map((x) => [x.date, x]));
+  const start = DATA.today;
+  const days = r.months * 31;
+  const prices = list.map((x) => x.price);
+  const min = Math.min(...prices), max = Math.max(...prices);
+  const sorted = [...list].sort((a, b) => a.price - b.price);
+  const cheapSet = new Set(sorted.slice(0, 3).map((x) => x.date));
+  let bars = "";
+  const axis = [];
+  for (let i = 1; i <= days; i++) {
+    const d = new Date(start + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + i);
+    const key = d.toISOString().slice(0, 10);
+    if (key.endsWith("-01")) axis.push({ label: `${+key.slice(5, 7)}月`, pos: (i - 1) / days * 100 });
+    const x = map.get(key);
+    if (!x) { bars += `<div class="b none" style="height:4px"></div>`; continue; }
+    const h = max === min ? 60 : 18 + 82 * (x.price - min) / (max - min);
+    bars += `<div class="b ${cheapSet.has(key) ? "cheap" : ""}" style="height:${h}%" data-d='${esc(JSON.stringify(x))}'></div>`;
+  }
+  const top = sorted.slice(0, 3).map((x) => `<a ${x.link ? `href="${esc(x.link)}" target="_blank" rel="noopener"` : ""}><b>NT$${fmt(x.price)}</b>${dateLabel(x.date, x.returnDate)}</a>`).join("");
+  return `
+    <div class="section-t"><span>每天最低價（點長條看日期）</span><span>${list.length} 天有資料</span></div>
+    <div class="strip">${bars}</div>
+    <div class="strip-axis">${axis.filter((a) => a.pos < 94).map((a) => `<span style="left:${a.pos.toFixed(2)}%">${a.label}</span>`).join("")}</div>
+    <div class="tip"></div>
+    <div class="top3">${top}</div>`;
+}
+
+function trendHtml(s) {
+  const h = s.history || [];
+  if (h.length < 2) return "";
+  const byDay = new Map();
+  for (const e of h) {
+    const day = new Date(e.t).toLocaleDateString("en-CA", { timeZone: "Asia/Taipei" });
+    const o = byDay.get(day) || {};
+    o[e.k] = Math.min(o[e.k] ?? Infinity, e.p);
+    byDay.set(day, o);
+  }
+  const days = [...byDay.keys()].sort();
+  if (days.length < 2) return "";
+  const vals = days.flatMap((d) => Object.values(byDay.get(d)));
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const W = 320, H = 100, P = 6;
+  const x = (i) => P + (W - 2 * P) * i / (days.length - 1);
+  const y = (v) => hi === lo ? H / 2 : P + (H - 2 * P) * (1 - (v - lo) / (hi - lo));
+  const path = (k) => {
+    let d = "", pen = false;
+    days.forEach((day, i) => { const v = byDay.get(day)[k]; if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)} `; pen = true; });
+    return d;
+  };
+  return `
+    <div class="section-t"><span>價格走勢</span><span>NT$${fmt(lo)} – ${fmt(hi)}</span></div>
+    <svg class="trend" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      <line x1="0" x2="${W}" y1="${y(lo)}" y2="${y(lo)}" stroke="#E6DFD2" stroke-dasharray="3 3"/>
+      <path d="${path("s")}" fill="none" stroke="#C9BBA3" stroke-width="2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>
+      <path d="${path("g")}" fill="none" stroke="#E2583E" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <div class="legend"><span><i style="background:#E2583E"></i>Google 即時價</span><span><i style="background:#C9BBA3"></i>Aviasales 快取價</span><span>${md(days[0])} – ${md(days[days.length - 1])}</span></div>`;
+}
+
+// ---------- 新增航線 ----------
+const form = { origin: "TPE", dest: "PUS", trip: "oneway", months: 6 };
+function chipGroup(el, key, items) {
+  el.innerHTML = items.map((i) => `<button type="button" class="chip ${form[key] === i.key ? "on" : ""}" data-v="${i.key}">${esc(i.name)}</button>`).join("");
+  bindChips(el, key);
+}
+function bindChips(el, key, onChange) {
+  el.querySelectorAll(".chip").forEach((c) => c.onclick = () => {
+    el.querySelectorAll(".chip").forEach((x) => x.classList.remove("on"));
+    c.classList.add("on");
+    form[key] = isNaN(+c.dataset.v) ? c.dataset.v : +c.dataset.v;
+    if (key === "dest") { $("#customCode").value = ""; $("#customName").value = ""; }
+    onChange && onChange();
+  });
+}
+$("#addBtn").onclick = () => {
+  chipGroup($("#originChips"), "origin", DATA ? DATA.origins : []);
+  chipGroup($("#destChips"), "dest", DATA ? DATA.presets : []);
+  $("#addDlg").showModal();
+};
+bindChips($("#tripChips"), "trip", () => { $("#stayBox").hidden = form.trip !== "round"; });
+bindChips($("#monthChips"), "months");
+$("#customCode").oninput = () => { if ($("#customCode").value) $("#destChips").querySelectorAll(".chip").forEach((x) => x.classList.remove("on")); };
+$("#addCancel").onclick = () => $("#addDlg").close();
+$("#addForm").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const custom = $("#customCode").value.trim().toUpperCase();
+  const body = {
+    origin: form.origin, dest: custom || form.dest, destName: custom ? ($("#customName").value.trim() || custom) : undefined,
+    trip: form.trip, stayMin: $("#stayMin").value, stayMax: $("#stayMax").value,
+    months: form.months, direct: $("#direct").checked, target: $("#target").value || null,
+  };
+  const b = $("#addSubmit"); b.disabled = true; b.innerHTML = '<span class="spin">⟳</span> 第一次檢查中…';
+  try {
+    const res = await api("routes", { method: "POST", body: JSON.stringify(body) });
+    $("#addDlg").close();
+    toast(res.result && res.result.log ? res.result.log.slice(-1)[0] : "已新增");
+    await load();
+  } catch (e) { toast(e.message); }
+  b.disabled = false; b.textContent = "開始追蹤";
+};
+
+// ---------- 航線設定 ----------
+let editing = null;
+function openEdit(r) {
+  editing = r;
+  $("#editTitle").textContent = `${r.origin.name} → ${r.dest.name}`;
+  $("#editTarget").value = r.target || "";
+  $("#editActive").checked = r.active !== false;
+  $("#editDlg").showModal();
+}
+$("#editSave").onclick = async () => {
+  try {
+    await api(`routes/${editing.id}`, { method: "PATCH", body: JSON.stringify({ target: $("#editTarget").value || null, active: $("#editActive").checked }) });
+    $("#editDlg").close(); toast("已儲存"); load();
+  } catch (e) { toast(e.message); }
+};
+$("#editDelete").onclick = async () => {
+  if (!confirm(`確定刪除「${editing.origin.name} → ${editing.dest.name}」？價格紀錄也會一起刪除。`)) return;
+  try { await api(`routes/${editing.id}`, { method: "DELETE" }); $("#editDlg").close(); toast("已刪除"); load(); }
+  catch (e) { toast(e.message); }
+};
+
+// ---------- 通知設定 ----------
+$("#settingsBtn").onclick = () => {
+  const t = DATA && DATA.config.ntfyTopic;
+  $("#ntfyBox").innerHTML = t ? `
+    <p style="line-height:1.7;margin:0">1. 在 App Store 安裝 <b>ntfy</b><br>2. 打開 App，按 ＋ 訂閱這個頻道：</p>
+    <p><code>${esc(t)}</code></p>
+    <p style="line-height:1.7;margin:0">3. 允許通知。之後跌到歷史新低或達到目標價時，手機會直接跳出提醒，點一下就會打開訂票頁。</p>
+    <p class="hint">頻道名稱就像密碼，不要分享給別人。</p>` : `<p>還沒有設定推播頻道（NTFY_TOPIC）。</p>`;
+  $("#setDlg").showModal();
+};
+$("#setClose").onclick = () => $("#setDlg").close();
+$("#testBtn").onclick = async () => {
+  try { const r = await api("notify-test", { method: "POST" }); toast(r.ok ? "已送出，看看手機有沒有跳通知" : "送出失敗"); }
+  catch (e) { toast(e.message); }
+};
+document.querySelectorAll("dialog").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
+
+load();
+setInterval(() => { if (document.visibilityState === "visible") load(); }, 5 * 60 * 1000);
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { Tracker } from "../lib/core.mjs";
+import { memStore, mockFetch } from "./mock.mjs";
+
+const ENV = { TRAVELPAYOUTS_TOKEN: "t", SERPAPI_KEY: "k", NTFY_TOPIC: "fish-test" };
+let clock = new Date("2026-12-05T07:00:00Z");
+const mk = (store, mf, env = ENV) => new Tracker({ store, env: (k) => env[k], fetchImpl: mf.f, now: () => clock, siteUrl: "https://x.netlify.app" });
+const notes = (mf) => mf.calls.filter((c) => c.url.startsWith("https://ntfy.sh")).map((c) => JSON.parse(c.init.body));
+
+// 1. 單程：新增 → 首次通知
+{
+  const store = memStore(); const mf = mockFetch(); const t = mk(store, mf);
+  const r = await t.addRoute({ origin: "TPE", dest: "PUS", trip: "oneway", months: 6 });
+  const res = await t.runRoute(r.id, { manual: true });
+  console.log("log:", res.log);
+  const s = res.state;
+  assert.ok(s.lastScan.byDate.length > 50, "should scan many dates");
+  assert.ok(s.lastScan.byDate.every((x) => x.date > "2026-12-05" && x.date <= "2027-06-09"), "date window");
+  assert.equal(s.lastGoogle.p, 4200);
+  assert.equal(s.lowGoogle.p, 4200);
+  let n = notes(mf);
+  assert.equal(n.length, 1); assert.match(n[0].title, /開始追蹤/); console.log("notify1:", n[0].title, "|", n[0].message);
+  const tpCalls = mf.calls.filter((c) => c.url.includes("travelpayouts")).length;
+  console.log("travelpayouts calls:", tpCalls);
+
+  // 同一天排程再跑：不應再用 Google 額度（除非有新低）
+  clock = new Date(clock.getTime() + 3 * 3600e3);
+  const serpBefore = mf.calls.filter((c) => c.url.includes("search.json")).length;
+  await t.runScheduled();
+  const serpAfter = mf.calls.filter((c) => c.url.includes("search.json")).length;
+  assert.equal(serpAfter, serpBefore, "no extra google call same day without new low");
+
+  // 掃描出現新低 → 觸發 Google 確認 → 若 Google 也新低 → 通知
+  mf.state.tpBase = 3000; mf.state.googlePrice = 3600;
+  clock = new Date(clock.getTime() + 3 * 3600e3);
+  await t.runScheduled();
+  n = notes(mf);
+  assert.equal(n.length, 2); assert.match(n[1].title, /歷史新低/); assert.equal(n[1].priority, 5);
+  console.log("notify2:", n[1].title, "|", n[1].message);
+
+  // 價格回升：不通知
+  mf.state.googlePrice = 3900; mf.state.tpBase = 3500;
+  clock = new Date("2026-12-06T02:00:00Z");
+  await t.runScheduled();
+  assert.equal(notes(mf).length, 2, "no alert when price rises");
+  const st = await t.getState(r.id);
+  assert.equal(st.lowGoogle.p, 3600);
+  assert.equal(st.lastGoogle.p, 3900);
+
+  // 目標價
+  await t.updateRoute(r.id, { target: 3950 });
+  clock = new Date(clock.getTime() + 3 * 3600e3);
+  await t.runRoute(r.id, { manual: true });
+  const n3 = notes(mf);
+  assert.equal(n3.length, 3); assert.match(n3[2].title, /目標價/); console.log("notify3:", n3[2].title);
+  // 再跑一次同價：不重複提醒
+  await t.runRoute(r.id, { manual: true });
+  assert.equal(notes(mf).length, 3, "target alert not repeated");
+  const ps = await t.publicState();
+  assert.equal(ps.routes.length, 1);
+  console.log("budget:", ps.budget);
+}
+
+// 2. 來回：停留天數過濾
+{
+  clock = new Date("2026-12-05T07:00:00Z");
+  const store = memStore(); const mf = mockFetch(); const t = mk(store, mf);
+  const r = await t.addRoute({ dest: "PRG", trip: "round", stayMin: 3, stayMax: 5, months: 3 });
+  const res = await t.runRoute(r.id, { manual: true });
+  assert.ok(res.state.lastScan.byDate.length > 0);
+  assert.ok(res.state.lastScan.byDate.every((x) => x.returnDate));
+  const serp = mf.calls.find((c) => c.url.includes("search.json"));
+  const su = new URL(serp.url);
+  assert.equal(su.searchParams.get("type"), "1"); assert.ok(su.searchParams.get("return_date"));
+  assert.equal(su.searchParams.get("arrival_id"), "PRG");
+  // 停留 7 天應被過濾
+  const t2 = mk(memStore(), mockFetch());
+  const r2 = await t2.addRoute({ dest: "PRG", trip: "round", stayMin: 6, stayMax: 9, months: 3 });
+  const res2 = await t2.runRoute(r2.id, { manual: true });
+  assert.equal(res2.state.lastScan.byDate.length, 0, "stay 4 filtered out by 6-9");
+  console.log("round trip ok; fallback log:", res2.log);
+}
+
+// 3. Aviasales 沒資料 → 仍用 Google 抽查
+{
+  const mf = mockFetch({ tpEmpty: true }); const t = mk(memStore(), mf);
+  const r = await t.addRoute({ dest: "REK", months: 6 });
+  const res = await t.runRoute(r.id, { manual: true });
+  assert.equal(res.state.lastGoogle.p, 4200);
+  console.log("empty scan log:", res.log);
+}
+
+// 4. 沒有 SerpApi 金鑰 → 用掃描新低通知
+{
+  const env = { TRAVELPAYOUTS_TOKEN: "t", NTFY_TOPIC: "x" };
+  const mf = mockFetch(); const t = mk(memStore(), mf, env);
+  const r = await t.addRoute({ dest: "TYO" });
+  await t.runRoute(r.id, { manual: true });
+  mf.state.tpBase = 2000;
+  await t.runRoute(r.id, { manual: true });
+  const n = notes(mf);
+  assert.equal(n.length, 1); assert.match(n[0].title, /掃到新低/);
+  console.log("no-serp mode:", n[0].title);
+}
+
+// 5. 輸入檢查
+{
+  const t = mk(memStore(), mockFetch());
+  await assert.rejects(() => t.addRoute({ dest: "XX" }), /機場代碼/);
+  await assert.rejects(() => t.addRoute({ origin: "TPE", dest: "TPE" }), /不能一樣/);
+  const c = await t.addRoute({ dest: "fuk", destName: "福岡" });
+  assert.equal(c.dest.tp, "FUK"); assert.equal(c.dest.name, "福岡");
+}
+
+// 6. 排程時間預算：多條航線
+{
+  clock = new Date("2026-12-05T07:00:00Z");
+  const mf = mockFetch(); const t = mk(memStore(), mf);
+  for (const d of ["PUS", "TYO", "PRG", "REK"]) await t.addRoute({ dest: d });
+  const done = await t.runScheduled(28000);
+  console.log("scheduled processed:", done.length, "routes");
+  assert.ok(done.length >= 1);
+}
+console.log("\nALL TESTS PASSED");

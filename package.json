@@ -1,0 +1,9 @@
+{
+  "name": "flight-watch",
+  "private": true,
+  "type": "module",
+  "description": "機票最低價追蹤：每小時檢查多條航線，歷史新低時用 ntfy 推播到手機",
+  "dependencies": {
+    "@netlify/blobs": ">=8.1.0"
+  }
+}
