@@ -133,7 +133,7 @@ console.log("\nALL TESTS PASSED");
   const dests = new Set(tp.map((c) => new URL(c.url).searchParams.get("destination")));
   assert.deepEqual([...dests].sort(), ["AKL", "CHC", "WLG", "ZQN"]);
   const g = new URL(mf.calls.find((c) => c.url.includes("search.json")).url);
-  assert.equal(g.searchParams.get("arrival_id"), "AKL,CHC,ZQN,WLG");
+  assert.ok(["AKL","CHC","ZQN","WLG"].includes(g.searchParams.get("arrival_id")), "single airport first");
   console.log("multi-airport: tp calls", tp.length, "| log", res.log);
   await assert.rejects(() => t.addRoute({ dest: { name: "x", tp: "AKL,CHC,ZQN,WLG,DUD" } }), /代碼不正確/);
   await assert.rejects(() => t.addRoute({ dest: { name: "x", tp: "TPE,AKL" } }), /不能一樣/);
@@ -291,3 +291,25 @@ console.log("BAG OK");
   assert.equal(warn.length, 1); console.log("fail alert:", warn[0].title, "|", warn[0].message.split("\n")[0]);
 }
 console.log("ROBUST OK");
+
+// 13. 要託運時排除廉航掃描結果；多機場一律先查單一機場
+{
+  clock = new Date("2026-12-05T07:00:00Z");
+  const mf = mockFetch(); const orig = mf.f;
+  const f2 = async (url, init) => {
+    const r = await orig(url, init);
+    if (url.includes("travelpayouts")) { const b = await r.json(); const fix = (x) => ({ ...x, airline: (parseInt(x.departure_at.slice(8, 10)) % 4 === 1) ? "IT" : "BR" }); if (Array.isArray(b.data)) b.data = b.data.map(fix); else b.data = Object.fromEntries(Object.entries(b.data).map(([k, v]) => [k, fix(v)])); return { ok: true, status: 200, json: async () => b }; }
+    return r;
+  };
+  const t = new Tracker({ store: memStore(), env: (k) => ENV[k], fetchImpl: f2, now: () => clock });
+  const r = await t.addRoute({ dest: "PUS", needBag: true });
+  const res = await t.runRoute(r.id, { manual: true });
+  assert.ok(res.state.lastScan.byDate.length > 0 && res.state.lastScan.byDate.every((x) => x.airline !== "IT"), "LCC removed");
+  const mf3 = mockFetch({ tpEmpty: true }); mf3.state.exploreEmpty = true; const t3 = mk(memStore(), mf3);
+  const r3 = await t3.addRoute({ dest: { name: "土耳其", tp: "IST,AYT", gf: "IST,AYT" } });
+  await t3.runRoute(r3.id, { manual: true });
+  const g = mf3.calls.filter((c) => c.url.includes("engine=google_flights")).map((c) => new URL(c.url).searchParams.get("arrival_id"));
+  console.log("multi first query:", g);
+  assert.ok(!g[0].includes(","), "single airport first");
+}
+console.log("BAGFILTER OK");

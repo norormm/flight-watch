@@ -422,6 +422,7 @@ function stripHtml(r, s) {
   const top = sorted.slice(0, 3).map((x) => `<a ${x.link ? `href="${esc(x.link)}" target="_blank" rel="noopener"` : ""}><b>NT$${fmt(x.price)}${multi && x.to ? ` <small style="font-weight:600">${esc(x.to)}</small>` : ""}</b>${dateLabel(x.date, x.returnDate)}</a>`).join("");
   return `
     <div class="section-t"><span>每天最低價（點長條看日期）</span><span>${list.length} 天有資料</span></div>
+    ${r.needBag ? `<div class="hint" style="margin:-4px 0 8px">這裡是 Aviasales 參考價，已排除廉航，但不確定含不含託運；上面的大字價格才是 Google 確認過含託運的。</div>` : ""}
     <div class="strip">${bars}</div>
     <div class="strip-axis">${axis.filter((a) => a.pos < 94).map((a) => `<span style="left:${a.pos.toFixed(2)}%">${a.label}</span>`).join("")}</div>
     <div class="tip"></div>
