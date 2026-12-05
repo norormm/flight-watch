@@ -387,3 +387,20 @@ console.log("COVERAGE OK");
   assert.equal(res2.state.lastScan.stayAlt.stay, 4); console.log("stayAlt:", res2.state.lastScan.stayAlt);
 }
 console.log("ANYWHERE OK");
+
+// 16. 卡片大字取 3 天內最便宜的 Google 價格
+{
+  clock = new Date("2026-12-05T07:00:00Z");
+  const mf = mockFetch({ googlePrice: 3000 }); const t = mk(memStore(), mf);
+  const r = await t.addRoute({ dest: "PUS" });
+  const a = await t.runRoute(r.id, { manual: true });
+  mf.state.googlePrice = 3600;
+  const b = await t.runRoute(r.id, { manual: true }); // 第二次會挑今天還沒查過的日期
+  assert.notEqual(b.state.lastGoogle.d, a.state.lastGoogle.d);
+  assert.equal(b.state.bestGoogle.p, 3000); assert.equal(b.state.bestGoogle.d, a.state.lastGoogle.d);
+  clock = new Date("2026-12-09T07:00:00Z"); // 4 天後舊的不算
+  mf.state.googlePrice = 3700;
+  const c = await t.runRoute(r.id, { manual: true });
+  assert.equal(c.state.bestGoogle.p, 3700);
+}
+console.log("BEST OK");
