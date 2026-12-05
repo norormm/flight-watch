@@ -340,3 +340,50 @@ console.log("BAGFILTER OK");
   assert.equal(mf.calls.filter((c) => c.url.includes("month-matrix")).length, before);
 }
 console.log("COVERAGE OK");
+
+// 15. 全球目的地、停留天數提示
+{
+  clock = new Date("2026-12-05T07:00:00Z");
+  const calls = [];
+  const fx = async (url, init = {}) => {
+    calls.push({ url, init });
+    const u = new URL(url);
+    const j = (o) => ({ ok: true, status: 200, json: async () => o });
+    if (u.pathname === "/v1/prices/cheap") {
+      const m = u.searchParams.get("depart_date");
+      return j({ success: true, data: {
+        BKK: { 0: { price: 3000 + (+m.slice(5)) * 10, airline: "IT", departure_at: m + "-10T08:00:00+08:00", return_at: m + "-14T20:00:00+07:00", transfers: 0 } },
+        NRT: { 0: { price: 5000, airline: "BR", departure_at: m + "-12T08:00:00+08:00", return_at: m + "-16T08:00:00+08:00", transfers: 0 } },
+      } });
+    }
+    if (u.host === "serpapi.com" && u.pathname === "/account.json") return j({ total_searches_left: 200 });
+    if (u.searchParams.get("engine") === "google_travel_explore") return j({ destinations: [
+      { name: "大阪", country: "日本", flight_price: 4100, start_date: "2027-01-08", end_date: "2027-01-12", airline: "樂桃航空", airline_code: "MM", number_of_stops: 0, destination_airport: { code: "KIX" } },
+      { name: "曼谷", country: "泰國", flight_price: 3500, start_date: "2027-01-10", end_date: "2027-01-14", airline_code: "BR", destination_airport: { code: "BKK" } },
+    ] });
+    if (u.host === "ntfy.sh") return j({});
+    throw new Error("unexpected " + url);
+  };
+  const t = new Tracker({ store: memStore(), env: (k) => ENV[k], fetchImpl: fx, now: () => clock });
+  const r = await t.addRoute({ dest: { tp: "ANY" }, trip: "round", stayMin: 3, stayMax: 5 });
+  assert.equal(r.dest.name, "全球");
+  const res = await t.runRoute(r.id, { manual: true });
+  console.log("anywhere:", res.log, res.state.anywhere.list.map((x) => [x.code, x.price, x.src]));
+  assert.equal(res.state.anywhere.list[0].code, "BKK"); assert.equal(res.state.anywhere.list[0].src, "g");
+  const ntf = calls.filter((c) => c.url.startsWith("https://ntfy.sh")).map((c) => JSON.parse(c.init.body));
+  assert.match(ntf[0].title, /開始追蹤/);
+  // 跌價通知
+  const before = ntf.length;
+  clock = new Date("2026-12-06T07:00:00Z");
+  const fx2 = async (url, init) => { const r = await fx(url, init); const u = new URL(url); if (u.searchParams.get("engine") === "google_travel_explore") return { ok: true, status: 200, json: async () => ({ destinations: [{ name: "曼谷", flight_price: 2900, start_date: "2027-01-10", end_date: "2027-01-14", destination_airport: { code: "BKK" } }] }) }; return r; };
+  t.fetch = fx2;
+  await t.runRoute(r.id, { manual: true });
+  const ntf2 = calls.filter((c) => c.url.startsWith("https://ntfy.sh")).map((c) => JSON.parse(c.init.body));
+  assert.ok(ntf2.length > before && /曼谷 跌到/.test(ntf2[ntf2.length - 1].title)); console.log("any drop:", ntf2[ntf2.length - 1].title);
+  // 停留天數提示
+  const mf = mockFetch(); const t2 = mk(memStore(), mf);
+  const r2 = await t2.addRoute({ dest: "PRG", trip: "round", stayMin: 6, stayMax: 9 });
+  const res2 = await t2.runRoute(r2.id, { manual: true });
+  assert.equal(res2.state.lastScan.stayAlt.stay, 4); console.log("stayAlt:", res2.state.lastScan.stayAlt);
+}
+console.log("ANYWHERE OK");

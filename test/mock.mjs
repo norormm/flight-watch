@@ -16,6 +16,14 @@ export function mockFetch(opts = {}) {
     calls.push({ url, init });
     const u = new URL(url);
     const json = (o, status = 200) => ({ ok: status < 400, status, json: async () => o });
+    if (u.host === "api.travelpayouts.com" && u.pathname === "/v1/prices/cheap") {
+      const m = u.searchParams.get("depart_date");
+      return json({ success: true, data: {
+        BKK: { 0: { price: 3900, airline: "BR", departure_at: m + "-10T08:00:00+08:00", return_at: m + "-14T20:00:00+07:00", transfers: 0 } },
+        NRT: { 0: { price: 5200, airline: "JX", departure_at: m + "-12T08:00:00+08:00", return_at: m + "-16T08:00:00+08:00", transfers: 0 } },
+        DAD: { 0: { price: 4700, airline: "VJ", departure_at: m + "-05T08:00:00+08:00", return_at: m + "-09T08:00:00+08:00", transfers: 0 } },
+      } });
+    }
     if (u.host === "api.travelpayouts.com") {
       if (state.tpEmpty) return json({ success: true, data: u.pathname.includes("grouped") ? {} : [] });
       const ym = u.searchParams.get("departure_at");
@@ -36,6 +44,13 @@ export function mockFetch(opts = {}) {
       return json({ success: true, data: out });
     }
     if (u.host === "serpapi.com" && u.pathname === "/account.json") return json({ total_searches_left: state.serpLeft });
+    if (u.host === "serpapi.com" && u.searchParams.get("engine") === "google_travel_explore" && !u.searchParams.get("arrival_id")) {
+      state.serpLeft--;
+      return json({ destinations: [
+        { name: "大阪", country: "日本", flight_price: 4100, start_date: "2027-01-08", end_date: "2027-01-12", airline: "樂桃航空", airline_code: "MM", number_of_stops: 0, destination_airport: { code: "KIX" } },
+        { name: "曼谷", country: "泰國", flight_price: 3500, start_date: "2027-01-10", end_date: "2027-01-14", airline_code: "BR", destination_airport: { code: "BKK" } },
+      ] });
+    }
     if (u.host === "serpapi.com" && u.searchParams.get("engine") === "google_travel_explore") {
       state.serpLeft--;
       if (state.exploreEmpty) return json({ error: "Google Travel Explore hasn't returned any results for this query." });
