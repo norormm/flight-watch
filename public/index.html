@@ -246,6 +246,14 @@ async function api(path, opts = {}) {
 }
 
 function showRelogin() {
+  // 第一次遇到先自動重新整理：Safari 還登入著 Netlify 時，會自動換到新的登入狀態
+  let last = 0;
+  try { last = +sessionStorage.getItem("reloginAt") || 0; } catch {}
+  if (Date.now() - last > 60000) {
+    try { sessionStorage.setItem("reloginAt", String(Date.now())); } catch {}
+    location.href = "/?login=" + Date.now();
+    return;
+  }
   $("#list").innerHTML = `<div class="empty"><div class="big">🔐</div><p>登入已過期</p><p style="font-size:13px">為了保護你的資料，需要重新登入 Netlify</p><p><button class="btn primary" onclick="location.href='/?login=' + Date.now()">重新登入</button></p></div>`;
 }
 function toast(msg, ms = 2600) {
