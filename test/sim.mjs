@@ -445,3 +445,19 @@ console.log("BEST OK");
   assert.equal(notes(mf3).filter((x) => /進入預算/.test(x.title)).length, 2, "no repeat");
 }
 console.log("FEATURES OK");
+
+// 18. 收藏／指定日期
+{
+  clock = new Date("2026-12-05T07:00:00Z");
+  const mf = mockFetch({ tpEmpty: true }); const t = mk(memStore(), mf);
+  const r = await t.addRoute({ dest: "PUS", fixedDate: "2027-01-05", fixedReturn: "2027-01-09" });
+  assert.equal(r.trip, "round"); assert.equal(r.stayMin, 4);
+  const res = await t.runRoute(r.id, { manual: true });
+  const q = new URL(mf.calls.filter((c) => c.url.includes("engine=google_flights")).pop().url);
+  assert.equal(q.searchParams.get("outbound_date"), "2027-01-05"); assert.equal(q.searchParams.get("return_date"), "2027-01-09");
+  assert.ok(!mf.calls.some((c) => c.url.includes("google_travel_explore")), "no explore for fixed");
+  const u = await t.updateRoute(r.id, { target: 3000 });
+  assert.deepEqual(u.fixed, { d: "2027-01-05", r: "2027-01-09" }); assert.equal(u.reset, false);
+  console.log("fixed log:", res.log);
+}
+console.log("FIXED OK");

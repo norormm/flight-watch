@@ -21,6 +21,8 @@ await t.runRoute(b.id, { manual: true });
 mf.state.tpEmpty = false;
 const hol = await t.addRoute({ dest: "TYO", trip: "round", holidays: "leave", adults: 2 });
 await t.runRoute(hol.id, { manual: true });
+const fav = await t.addRoute({ dest: "PUS", fixedDate: "2027-01-05", fixedReturn: "2027-01-09" });
+await t.runRoute(fav.id, { manual: true });
 const any = await t.addRoute({ dest: { tp: "ANY" }, trip: "round", stayMin: 3, stayMax: 5, target: 4000 });
 await t.runRoute(any.id, { manual: true });
 clock = new Date();
