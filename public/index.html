@@ -241,7 +241,7 @@ function render() {
   if (!config.ntfyTopic) n.push("還沒設定推播頻道，跌價時不會通知你。");
   $("#notices").innerHTML = n.map((x) => `<div class="notice">${x}</div>`).join("");
   $("#budget").innerHTML = budget && budget.enabled
-    ? `<span class="pill">Google 查詢・今天 ${budget.usedToday}/${budget.capToday} 次</span><span class="pill">本月剩 ${budget.left} 次</span>`
+    ? `<span class="pill">Google 查詢・本月已用 ${budget.used} / ${budget.total} 次</span><span class="pill">剩 ${budget.left} 次</span>`
     : "";
   if (!routes.length) {
     $("#list").innerHTML = `<div class="empty"><div class="big">🧳</div><p>還沒有追蹤的航線</p><p style="font-size:13px">按下方「新增航線」，例如桃園→釜山</p></div>`;
