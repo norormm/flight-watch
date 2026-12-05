@@ -141,3 +141,25 @@ console.log("\nALL TESTS PASSED");
   assert.equal(pl[0].tp, "NCE");
 }
 console.log("MULTI OK");
+
+// 8. 多機場 Google 查無結果 → 改查單一機場
+{
+  clock = new Date("2026-12-05T07:00:00Z");
+  const mf = mockFetch(); const t = mk(memStore(), mf);
+  const orig = mf.f;
+  const f2 = async (url, init) => {
+    const u = new URL(url);
+    if (u.pathname === "/search.json" && (u.searchParams.get("arrival_id") || "").includes(",")) {
+      mf.calls.push({ url, init });
+      return { ok: true, status: 200, json: async () => ({ error: "Google Flights hasn't returned any results for this query." }) };
+    }
+    return orig(url, init);
+  };
+  const t2 = new Tracker({ store: memStore(), env: (k) => ENV[k], fetchImpl: f2, now: () => clock });
+  const r = await t2.addRoute({ dest: { name: "紐西蘭", tp: "AKL,CHC", gf: "AKL,CHC" } });
+  // 模擬掃描結果帶 to
+  const res = await t2.runRoute(r.id, { manual: true });
+  console.log("fallback log:", res.log);
+  assert.ok(res.state.lastGoogle && res.state.lastGoogle.p, "should get price after single-airport retry or probe");
+}
+console.log("FALLBACK OK");
