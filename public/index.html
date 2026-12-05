@@ -275,7 +275,8 @@ function render() {
   if (!config.ntfyTopic) n.push("還沒設定推播頻道，跌價時不會通知你。");
   $("#notices").innerHTML = n.map((x) => `<div class="notice">${x}</div>`).join("");
   $("#budget").innerHTML = budget && budget.enabled
-    ? `<span class="pill">Google 查詢・本月已用 ${budget.used} / ${budget.total} 次</span><span class="pill">剩 ${budget.left} 次</span>`
+    ? `<span class="pill">Google 查詢・本月已用 ${budget.used} / ${budget.total} 次</span><span class="pill">剩 ${budget.left} 次</span>` +
+      (budget.every > 1 && budget.every < 99 ? `<span class="pill" style="color:#8a5a12;background:var(--warn-soft);border-color:transparent">航線較多，Google 改成每 ${budget.every} 天輪流確認（Aviasales 掃描與新低通知照常）</span>` : "")
     : "";
   if (!routes.length) {
     $("#list").innerHTML = `<div class="empty"><div class="big">🧳</div><p>還沒有追蹤的航線</p><p style="font-size:13px">按下方「新增航線」，例如桃園→釜山</p></div>`;

@@ -261,3 +261,33 @@ console.log("WINDOW OK");
   assert.match(n[n.length - 1].message, /🧳/);
 }
 console.log("BAG OK");
+
+// 12. 額度不夠時輪流、排程時間限制、連續失敗通知
+{
+  const { routineEvery } = await import("../lib/core.mjs");
+  assert.equal(routineEvery({ enabled: true, left: 200 }, 4, "2026-12-05"), 1);
+  assert.equal(routineEvery({ enabled: true, left: 60 }, 10, "2026-12-05"), 6); // 60*0.8/27=1.78/天 → 10 條要 6 天一輪
+  clock = new Date("2026-12-05T07:00:00Z");
+  const mf = mockFetch({ serpLeft: 30 }); const t = mk(memStore(), mf);
+  const ids = [];
+  for (let i = 0; i < 6; i++) ids.push((await t.addRoute({ dest: "PUS" })).id);
+  await t.runRoute(ids[0]);                // 30*0.8/27 < 6 → 每 7 天一次
+  const s0 = await t.getState(ids[0]);
+  assert.ok(s0.lastGoogle, "first routine runs (never checked before)");
+  clock = new Date("2026-12-06T07:00:00Z");
+  const r2 = await t.runRoute(ids[0]);
+  assert.equal(r2.state.lastGoogle.t, s0.lastGoogle.t, "skips next day due to rotation");
+  // 排程截止：deadline 已到就不打 Google
+  const mf2 = mockFetch(); const t2 = mk(memStore(), mf2);
+  const rr = await t2.addRoute({ dest: "PUS" });
+  const res = await t2.runRoute(rr.id, { deadline: Date.now() + 5000 });
+  assert.equal(mf2.calls.filter((c) => c.url.includes("serpapi.com/search")).length, 0);
+  // 連續失敗
+  const failFetch = async (url, init) => { if (url.includes("travelpayouts")) return { ok: false, status: 401, json: async () => ({ success: false, error: "Unauthorized" }) }; return mf2.f(url, init); };
+  const t3 = new Tracker({ store: memStore(), env: (k) => ({ ...ENV, SERPAPI_KEY: "" })[k], fetchImpl: failFetch, now: () => clock });
+  const rf = await t3.addRoute({ dest: "PUS" });
+  for (let i = 0; i < 4; i++) await t3.runRoute(rf.id);
+  const warn = mf2.calls.filter((c) => c.url.startsWith("https://ntfy.sh")).map((c) => JSON.parse(c.init.body)).filter((n) => /連續 3 次/.test(n.title));
+  assert.equal(warn.length, 1); console.log("fail alert:", warn[0].title, "|", warn[0].message.split("\n")[0]);
+}
+console.log("ROBUST OK");

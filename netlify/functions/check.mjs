@@ -9,7 +9,7 @@ export default async (req, context) => {
     env,
     siteUrl: env("URL") || "",
   });
-  const done = await tracker.runScheduled(28000);
+  const done = await tracker.runScheduled(27000);
   console.log("checked routes:", done);
 };
 
