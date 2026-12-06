@@ -562,6 +562,7 @@ function anywhereCard(r, s, drop) {
       ${cardBtns()}
     </div>
     <div class="section-t"><span>目前最便宜的目的地</span><span>${list.length ? list.length + " 個" : ""}</span></div>
+    ${list.length && s.anywhere && s.anywhere.googleOk === false ? `<div class="hint" style="margin:-2px 0 8px;color:#8a5a12">這次 Google 沒有回應，下面只有 Aviasales 參考價，目的地不完整、價格也可能買不到。稍後再按「立即檢查」。</div>` : ""}
     ${rows || `<div class="price-meta">還沒有資料${s.lastRunAt ? "" : "，按「立即檢查」開始"}</div>`}
 
     ${s.lastLog && s.lastLog.length ? `<details class="hols"><summary>檢查紀錄 ▾</summary><div class="log">${s.lastLog.map(esc).join("<br>")}</div></details>` : ""}
