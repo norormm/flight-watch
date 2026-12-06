@@ -220,10 +220,10 @@ console.log("ROUND2 OK");
   const tpMonths = new Set(mf.calls.filter((c) => c.url.includes("travelpayouts") && !c.url.includes("month-matrix")).map((c) => new URL(c.url).searchParams.get("departure_at")));
   assert.deepEqual([...tpMonths], ["2027-02"]);
   assert.ok(res.state.lastGoogle.d >= "2027-02-01");
-  // 改設定 → 重置紀錄
+  // 改成未來 3 個月（範圍變大）→ 2 月的價格仍然符合，保留
   const u = await t.updateRoute(r.id, { dateFrom: null, dateTo: null, months: 3 });
   assert.equal(u.reset, true); assert.equal(u.dateFrom, null);
-  assert.equal((await t.getState(r.id)).lowGoogle, undefined);
+  assert.equal((await t.getState(r.id)).lowGoogle.d, "2027-02-05");
   const u2 = await t.updateRoute(r.id, { target: 3000 });
   assert.equal(u2.reset, false);
   await assert.rejects(() => t.addRoute({ dest: "PUS", dateFrom: "2027-03-01", dateTo: "2027-02-01" }), /之後/);
@@ -519,3 +519,27 @@ console.log("PREMIUM OK");
   assert.ok(st.gDates.filter((x) => x.how === "手動查詢").length === 4);
 }
 console.log("NEARBY OK");
+
+// 22. 放寬天數：符合新條件的 Google 價格保留；改篩選條件才清空
+{
+  clock = new Date("2026-12-05T07:00:00Z");
+  const mf = mockFetch(); const t = mk(memStore(), mf);
+  const r = await t.addRoute({ dest: "PUS", trip: "round", stayMin: 4, stayMax: 4 });
+  await t.runRoute(r.id, { manual: true });
+  await t.checkNearby(r.id, "2027-01-10", "2027-01-14");
+  const before = await t.getState(r.id);
+  const n0 = before.gDates.length;
+  assert.ok(n0 >= 4 && before.lowGoogle);
+  const up = await t.updateRoute(r.id, { stayMin: 3, stayMax: 15 });
+  assert.equal(up.reset, true); assert.equal(up.kept, n0);
+  const after = await t.getState(r.id);
+  assert.equal(after.gDates.length, n0); assert.equal(after.lowGoogle.p, before.lowGoogle.p); assert.ok(after.bestGoogle);
+  // 縮成 6–8 天：4 天的價格都不符合，清掉
+  const up2 = await t.updateRoute(r.id, { stayMin: 6, stayMax: 8 });
+  assert.equal(up2.kept, 0); assert.equal((await t.getState(r.id)).lowGoogle, null);
+  // 改成要託運：全部重來
+  await t.updateRoute(r.id, { stayMin: 3, stayMax: 15 });
+  const up3 = await t.updateRoute(r.id, { needBag: true });
+  assert.equal(up3.kept, 0); assert.deepEqual((await t.getState(r.id)).history, []);
+}
+console.log("KEEP OK");

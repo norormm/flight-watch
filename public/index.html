@@ -653,12 +653,15 @@ function routeCard(r, s, drop) {
   });
   el.querySelectorAll(".reftoggle").forEach((a) => a.onclick = (e) => { e.preventDefault(); setPref("showRef", getPref("showRef") === "1" ? "0" : "1"); render(); });
   const sh = el.querySelector("[data-stay]");
-  if (sh) sh.onclick = async () => {
+  const ac = el.querySelector("[data-altcheck]");
+  if (ac) ac.onclick = () => { const [d, ret] = JSON.parse(ac.dataset.altcheck); checkDay(r, d, ret, ac); };
+  if (sh) sh.onclick = async (e) => {
+    e.preventDefault();
     const st = +sh.dataset.stay;
     sh.disabled = true; sh.textContent = "更新中…";
     try {
       await api(`routes/${r.id}`, { method: "PATCH", body: JSON.stringify({ stayMin: Math.min(r.stayMin, st), stayMax: Math.max(r.stayMax, st) }) });
-      toast("已放寬天數，重新檢查中"); await api(`routes/${r.id}/run`, { method: "POST" }).catch(() => {}); load();
+      toast("已放寬天數，之前查到的價格會保留，重新檢查中"); await api(`routes/${r.id}/run`, { method: "POST" }).catch(() => {}); load();
     } catch (e) { toast(e.message); sh.disabled = false; }
   };
   const kchart = el.querySelector(".kchart");
@@ -770,12 +773,13 @@ function ownLevel(s, p) {
   return { k: "typical", t: "一般（依追蹤紀錄）" };
 }
 function stayHintHtml(r, s, cur) {
-  const alt = r.trip === "round" && !(r.holidays && r.holidays !== "off") && s.lastScan && s.lastScan.stayAlt;
+  // 要託運時不提示：這是 Aviasales 快取價，不知道有沒有含行李
+  const alt = r.trip === "round" && !r.needBag && !(r.holidays && r.holidays !== "off") && s.lastScan && s.lastScan.stayAlt;
   if (!alt) return "";
   const curP = cur ? (cur.p || cur.price) : null;
   if (curP && alt.price > curP * 0.95) return "";
-  return `<div class="stayhint">💡 如果停留 <b>${alt.stay} 天</b>，有 <b>NT$${fmt(alt.price)}</b>（${dateLabel(alt.date, alt.returnDate)}），比現在的條件便宜（Aviasales 參考價，可能已變動）。
-    <br><button data-stay="${alt.stay}">把 ${alt.stay} 天加進範圍</button></div>`;
+  return `<div class="stayhint">💡 如果停留 <b>${alt.stay} 天</b>，Aviasales 參考價 <b>NT$${fmt(alt.price)}</b>（${dateLabel(alt.date, alt.returnDate)}），可能已經買不到，建議先查真實價格。
+    <br><button data-altcheck='${esc(JSON.stringify([alt.date, alt.returnDate]))}'>先用 Google 查這組日期</button> <a href="#" data-stay="${alt.stay}" style="color:var(--sky);font-size:13px;margin-left:8px">直接把 ${alt.stay} 天加進範圍</a></div>`;
 }
 const STAY_PRESETS = [["週末", 2, 3], ["短程", 3, 5], ["一週", 6, 8], ["十天", 9, 12], ["兩週", 12, 16], ["不限", 1, 30]];
 document.querySelectorAll(".stay-presets").forEach((box) => {
@@ -1108,7 +1112,7 @@ $("#editSave").onclick = async () => {
       excludeLcc: $("#editExcludeLcc").checked, premium: $("#editPremium").checked,
       adults: +$("#editAdults").dataset.v || 1, holidays: editing.holidays,
     }) });
-    $("#editDlg").close(); toast(res.reset ? "已儲存，下次檢查會重新記錄價格" : "已儲存"); load();
+    $("#editDlg").close(); toast(res.reset ? (res.kept ? "已儲存，符合新條件的價格會保留，正在重新檢查" : "已儲存，條件改了，會重新記錄價格") : "已儲存"); load();
     if (res.reset) api(`routes/${editing.id}/run`, { method: "POST" }).then(load).catch(() => {});
   } catch (e) { toast(e.message); }
 };
