@@ -31,6 +31,7 @@
   .card-btns{display:flex;gap:2px;margin:-6px -8px 0 0}
   .card-btns button{border:0;background:none;width:34px;height:34px;border-radius:10px;color:var(--muted);cursor:pointer;display:grid;place-items:center;padding:0}
   .card-btns button:active{background:var(--bg)}
+  .card-btns .hb svg{width:21px;height:21px}
   .air-picked{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   .air-picked:empty{display:none}
   .air-picked .chip{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -178,6 +179,10 @@
   .picked{margin-top:10px;font-size:14px;background:var(--good-soft);color:#1f6a4e;border-radius:12px;padding:9px 12px}
   .picked:empty{display:none}
   .chips.small .chip{padding:6px 11px;font-size:13px}
+  #filterBar{margin:0 0 12px}
+  #filterBar .chip{background:var(--card)}
+  #filterBar .chip.on{background:var(--ink);color:#fff}
+  .dropb{display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:#1f7a4d;background:#e3f3ea;border-radius:999px;padding:3px 9px}
   .hint{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
   .actions{display:flex;gap:10px;margin-top:20px}
   .actions .btn{flex:1;padding:13px}
@@ -202,6 +207,7 @@
   </header>
   <div id="notices"></div>
   <div class="budget" id="budget"></div>
+  <div class="chips small" id="filterBar" hidden></div>
   <div id="list"><div class="empty"><span class="spin">✈️</span><br>載入中…</div></div>
 </div>
 <button class="fab" id="addBtn">＋ 新增航線</button>
@@ -281,9 +287,11 @@
     <button type="button" class="chip" data-v="3">未來 3 個月</button>
     <button type="button" class="chip" data-v="6">未來 6 個月</button>
     <button type="button" class="chip" data-v="12">未來 12 個月</button>
-    <button type="button" class="chip" data-v="custom">自訂日期</button>
+    <button type="button" class="chip" data-v="custom">自訂範圍</button>
+    <button type="button" class="chip" data-v="fixed">📅 指定日期</button>
   </div>
   <div id="editCustom" style="margin-top:10px" hidden><input type="hidden" id="editFrom"><input type="hidden" id="editTo"><button type="button" class="pickbtn" id="editCustomBtn">選出發日期範圍</button></div>
+  <div id="editFixed" style="margin-top:10px" hidden><input type="hidden" id="editFixD"><input type="hidden" id="editFixR"><button type="button" class="pickbtn" id="editFixedBtn">選去回日期</button></div>
   <div id="editStayBox" hidden>
     <label class="f">停留天數</label>
     <div class="chips small stay-presets" data-min="#editStayMin" data-max="#editStayMax" style="margin-bottom:8px"></div>
@@ -303,6 +311,7 @@
   <label class="f">指定航空公司（留空代表全部）</label>
   <div class="search"><input type="text" id="editAirQ" placeholder="輸入航空公司，例如：長榮、星宇" autocomplete="off"><div class="sugg" id="editAirSugg"></div></div>
   <div class="air-picked" id="editAirPicked"></div>
+  <label class="toggle"><input type="checkbox" id="editDirect"> 只要直飛</label>
   <label class="toggle"><input type="checkbox" id="editExcludeLcc"> 排除廉航</label>
   <label class="toggle"><input type="checkbox" id="editPremium"> 只看精緻航空（Skytrax 五星＋全球前十）</label>
   <label class="toggle"><input type="checkbox" id="editNeedBag"> 要含託運行李</label>
@@ -413,9 +422,40 @@ function render() {
   $("#list").innerHTML = "";
   // 收藏＝在價格或日曆上按愛心（有 parentId）；「指定日期」新增的顯示成一般卡片
   const isFav = (r) => r.fav && r.parentId;
-  const favs = routes.filter(isFav);
+  const drops = new Map(routes.map((r) => [r.id, dropOf(r, states[r.id])]).filter((x) => x[1]));
+  const allFavs = routes.filter(isFav);
+  // 有跌價的卡片排最上面（最近跌的在前），其他照新增順序
+  const cards = routes.filter((r) => !isFav(r)).map((r, i) => ({ r, i, d: drops.get(r.id) }))
+    .sort((a, b) => (b.d ? +new Date(b.d.t) : 0) - (a.d ? +new Date(a.d.t) : 0) || a.i - b.i).map((x) => x.r);
+  let filter = listFilter;
+  if (filter === "fav" && !allFavs.length) filter = "all";
+  const nDrop = routes.filter((r) => drops.has(r.id)).length;
+  const bar = $("#filterBar");
+  bar.hidden = routes.length < 2;
+  bar.innerHTML = [["all", `全部 ${routes.length}`], ["fav", `♥ 收藏 ${allFavs.length}`], ["drop", `↓ 有跌價 ${nDrop}`]]
+    .map(([k, t]) => `<button type="button" class="chip${k === filter ? " on" : ""}" data-f="${k}">${t}</button>`).join("");
+  bar.querySelectorAll(".chip").forEach((c) => c.onclick = () => { listFilter = c.dataset.f; render(); window.scrollTo({ top: 0 }); });
+  const favs = filter === "drop" ? allFavs.filter((r) => drops.has(r.id)) : filter === "all" || filter === "fav" ? allFavs : [];
   if (favs.length) $("#list").appendChild(favPanel(favs, states));
-  for (const r of routes.filter((r) => !isFav(r))) $("#list").appendChild(routeCard(r, states[r.id] || { history: [] }));
+  if (filter !== "fav") for (const r of cards.filter((r) => filter !== "drop" || drops.has(r.id))) $("#list").appendChild(routeCard(r, states[r.id] || { history: [] }, drops.get(r.id)));
+  if (!$("#list").children.length) $("#list").innerHTML = `<div class="empty"><p>${filter === "drop" ? "最近 7 天沒有航線跌價" : "沒有符合的航線"}</p></div>`;
+}
+
+let listFilter = "all"; // 每次打開都從「全部」開始
+// 最近 7 天有沒有跌價：Google 真實價格比之前查到的都低（第一筆不算）
+function dropOf(r, s) {
+  const h = ((s && s.history) || []).filter((x) => x.k === "g" && x.p).sort((a, b) => a.t.localeCompare(b.t));
+  let min = Infinity, last = null;
+  for (const x of h) {
+    if (min !== Infinity && x.p < min) last = { t: x.t, p: x.p, from: min };
+    min = Math.min(min, x.p);
+  }
+  return last && Date.now() - new Date(last.t) < 7 * 86400000 ? last : null;
+}
+const dropBadge = (d) => d ? `<span class="dropb">↓ 跌了 NT$${fmt(d.from - d.p)}・${agoShort(d.t)}</span>` : "";
+function agoShort(t) {
+  const m = (Date.now() - new Date(t)) / 60000;
+  return m < 60 ? "剛剛" : m < 1440 ? `${Math.floor(m / 60)} 小時前` : `${Math.floor(m / 1440)} 天前`;
 }
 
 // 收藏清單：像 IG 的收藏，每一筆是一組日期，系統每天盯價格
@@ -495,12 +535,12 @@ function bindCardButtons(el, r) {
     catch (e) { toast(e.message); }
   };
 }
-const CARD_BTNS = `<div class="card-btns">
+const cardBtns = (heart = "") => `<div class="card-btns">${heart}
         <button data-act="edit" aria-label="設定"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
         <button data-act="del" aria-label="取消追蹤"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>`;
 
-function anywhereCard(r, s) {
+function anywhereCard(r, s, drop) {
   const el = document.createElement("div");
   el.className = "card";
   const list = (s.anywhere && s.anywhere.list) || [];
@@ -517,9 +557,9 @@ function anywhereCard(r, s) {
     <div class="route-h">
       <div>
         <div class="route-name">${esc(r.origin.name)}<span class="arrow">→</span>🌏 全球</div>
-        <div class="tags">${cardTags(r).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+        <div class="tags">${cardTags(r).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>${dropBadge(drop)}
       </div>
-      ${CARD_BTNS}
+      ${cardBtns()}
     </div>
     <div class="section-t"><span>目前最便宜的目的地</span><span>${list.length ? list.length + " 個" : ""}</span></div>
     ${rows || `<div class="price-meta">還沒有資料${s.lastRunAt ? "" : "，按「立即檢查」開始"}</div>`}
@@ -542,8 +582,8 @@ function anywhereCard(r, s) {
   return el;
 }
 
-function routeCard(r, s) {
-  if (r.dest.tp === "ANY") return anywhereCard(r, s);
+function routeCard(r, s, drop) {
+  if (r.dest.tp === "ANY") return anywhereCard(r, s, drop);
   const el = document.createElement("div");
   el.className = "card";
   const g = s.bestGoogle || s.lastGoogle;
@@ -561,7 +601,7 @@ function routeCard(r, s) {
       <div class="price-row">
         <div>
           <div class="price"><small>NT$</small>${fmt(g.p)}${g.level ? `<span class="lvl ${g.level}">${LVL[g.level] || g.level}</span>` : (() => { const o = ownLevel(s, g.p); return o ? `<span class="lvl ${o.k}" style="opacity:.85">${o.t}</span>` : `<span class="lvl" style="background:var(--bg);color:var(--muted)">累積資料中</span>`; })()}</div>
-          <div class="price-meta" style="display:flex;align-items:center;gap:2px;flex-wrap:wrap">${dateLabel(g.d, g.r)}${g.hol ? `・<b style="color:var(--accent)">${esc(g.hol)}</b>` : ""}${r.fixed ? "" : `<button class="heart inl" data-bigheart aria-label="收藏">${HEART(!!findFav(r, g.d, g.r))}</button>`}</div><div class="price-meta" style="margin-top:2px"><span class="m" style="font-size:12px">Google 確認過最便宜・${ago(g.t).replace("檢查", "查的")}${(r.adults || 1) > 1 ? `・${r.adults} 人總價` : ""}</span>${meta ? `<br><span class="m">${esc(meta)}</span>` : ""}${g.typical ? `<br><span class="m">這天的一般價 NT$${fmt(g.typical[0])}–${fmt(g.typical[1])}</span>` : ""}${g.cheapestAny ? `<br><span class="m">同一天最便宜的是 NT$${fmt(g.cheapestAny.p)}（${esc(g.cheapestAny.airline)}${r.needBag && !r.premium && !r.excludeLcc ? "，託運要另外加購" : ""}），符合你條件的多 NT$${fmt(g.p - g.cheapestAny.p)}</span>` : ""}</div>
+          <div class="price-meta" style="display:flex;align-items:center;gap:2px;flex-wrap:wrap">${dateLabel(g.d, g.r)}${g.hol ? `・<b style="color:var(--accent)">${esc(g.hol)}</b>` : ""}</div><div class="price-meta" style="margin-top:2px"><span class="m" style="font-size:12px">Google 確認過最便宜・${ago(g.t).replace("檢查", "查的")}${(r.adults || 1) > 1 ? `・${r.adults} 人總價` : ""}</span>${meta ? `<br><span class="m">${esc(meta)}</span>` : ""}${g.typical ? `<br><span class="m">這天的一般價 NT$${fmt(g.typical[0])}–${fmt(g.typical[1])}</span>` : ""}${g.cheapestAny ? `<br><span class="m">同一天最便宜的是 NT$${fmt(g.cheapestAny.p)}（${esc(g.cheapestAny.airline)}${r.needBag && !r.premium && !r.excludeLcc ? "，託運要另外加購" : ""}），符合你條件的多 NT$${fmt(g.p - g.cheapestAny.p)}</span>` : ""}</div>
         </div>
         <a class="book" href="${esc(g.url)}" target="_blank" rel="noopener">去訂票</a>
       </div><div class="alt-links">${r.fixed ? "" : `<a href="#" data-pickday>📅 查某一天</a>`}<a href="#" data-nearby='${esc(JSON.stringify({ d: g.d, r: g.r || null }))}'>查前後 2 天</a><a href="${esc(skyMonth(r, g.d, g.to))}" target="_blank" rel="noopener">Skyscanner 整月價格</a></div>${g.advice ? `<span class="advice ${g.advice.kind}">${{ buy: "✅", wait: "⏳", soon: "⚡", hold: "💡" }[g.advice.kind] || ""} ${esc(g.advice.text)}</span>` : ""}${bagHtml(g)}`;
@@ -575,12 +615,9 @@ function routeCard(r, s) {
     <div class="route-h">
       <div>
         <div class="route-name">${esc(r.origin.name)}<span class="arrow">→</span>${esc(r.dest.name)}</div>
-        <div class="tags">${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+        <div class="tags">${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>${dropBadge(drop)}
       </div>
-      <div class="card-btns">
-        <button data-act="edit" aria-label="設定"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
-        <button data-act="del" aria-label="取消追蹤"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      </div>
+      ${cardBtns(g && !r.fixed ? `<button data-bigheart aria-label="收藏" class="hb">${HEART(!!findFav(r, g.d, g.r))}</button>` : "")}
     </div>
     ${priceHtml}
     ${low ? `<div class="lowest">🏆 歷史最低 <b>NT$${fmt(low.p)}</b><span class="d">${dateLabel(low.d, low.r)}・${md(low.t.slice(0, 10))} 記錄到</span></div>` : ""}
@@ -768,8 +805,15 @@ function addDaysStr(d, n) { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x
 function chartData(r, s) {
   const showRef = getPref("showRef") === "1" && !r.needBag;
   const map = new Map(showRef ? ((s.lastScan && s.lastScan.byDate) || []).filter((x) => x.date > DATA.today).map((x) => [x.date, { ...x, src: "a" }]) : []);
-  for (const g of s.gDates || []) {
-    if (g.d <= DATA.today) continue;
+  const gl = [...(s.gDates || [])];
+  const seen = new Set(gl.map((x) => x.d));
+  const extra = [...(s.history || []).filter((x) => x.k === "g").map((x) => ({ t: x.t, p: x.p, d: x.d, r: x.r, level: x.l })),
+    s.lastGoogle, s.lowGoogle].filter((x) => x && x.d && x.p && Date.now() - new Date(x.t) < 21 * 86400000)
+    .sort((a, b) => b.t.localeCompare(a.t)); // 同一天取最新查到的
+  for (const x of extra) if (!seen.has(x.d)) { seen.add(x.d); gl.push(x); }
+  const win = r.dateFrom && r.dateTo ? [r.dateFrom, r.dateTo] : null;
+  for (const g of gl) {
+    if (g.d <= DATA.today || (win && (g.d < win[0] || g.d > win[1]))) continue;
     const cur = map.get(g.d);
     if (!cur || cur.src === "a" || g.p <= cur.price) map.set(g.d, { date: g.d, returnDate: g.r, price: g.p, airline: g.airline, to: g.to, link: g.url, src: "g", t: g.t, level: g.level });
   }
@@ -877,7 +921,11 @@ document.querySelectorAll(".stepper").forEach((st) => st.querySelectorAll("butto
   out.dataset.v = v; out.textContent = `${v} 人`;
 }));
 const setAdults = (id, v) => { $("#" + id).dataset.v = v; $("#" + id).textContent = `${v} 人`; };
-bindChips($("#monthChips"), "months", () => { $("#addCustom").hidden = form.months !== "custom"; $("#addFixed").hidden = form.months !== "fixed"; });
+bindChips($("#monthChips"), "months", () => {
+  $("#addCustom").hidden = form.months !== "custom"; $("#addFixed").hidden = form.months !== "fixed";
+  if (form.months === "custom" && !$("#addFrom").value) $("#addCustomBtn").click();
+  if (form.months === "fixed" && !$("#fixD").value) $("#addFixedBtn").click();
+});
 // ---------- 目的地搜尋 ----------
 const byName = Object.fromEntries(PLACES.map((p) => [p[0], p]));
 const ANYWHERE = { name: "🌏 全球", tp: "ANY", gf: "ANY", country: "", all: false };
@@ -1006,12 +1054,22 @@ let editing = null;
 $("#editHolChips").querySelectorAll(".chip").forEach((c) => c.onclick = () => {
   editing.holidays = c.dataset.v;
   $("#editHolChips").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c));
-  $("#editStayBox").hidden = editing.trip !== "round" || editing.holidays !== "off";
+  $("#editStayBox").hidden = editing.trip !== "round" || editing.holidays !== "off" || editing.mode === "fixed";
 });
-$("#editMonthChips").querySelectorAll(".chip").forEach((c) => c.onclick = () => {
-  editing.mode = c.dataset.v;
-  $("#editMonthChips").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c));
-  $("#editCustom").hidden = editing.mode !== "custom" || !!r.fixed;
+function setEditMode(m) {
+  editing.mode = m;
+  $("#editMonthChips").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x.dataset.v === m));
+  $("#editCustom").hidden = m !== "custom";
+  $("#editFixed").hidden = m !== "fixed";
+  $("#editStayBox").hidden = editing.trip !== "round" || editing.holidays !== "off" || m === "fixed";
+  $("#editHolChips").hidden = m === "fixed";
+}
+$("#editMonthChips").querySelectorAll(".chip").forEach((c) => c.onclick = async () => {
+  const prev = editing.mode, m = c.dataset.v;
+  setEditMode(m);
+  // 點「自訂範圍」或「指定日期」直接跳出月曆；取消又沒選過日期就退回原本的選項
+  if (m === "custom" && !$("#editFrom").value && !(await pickEditCustom())) setEditMode(prev);
+  if (m === "fixed" && !$("#editFixD").value && !(await pickEditFixed())) setEditMode(prev);
 });
 function openEdit(r) {
   editing = { ...r };
@@ -1021,16 +1079,15 @@ function openEdit(r) {
   $("#editNeedBag").checked = !!r.needBag;
   $("#editExcludeLcc").checked = !!r.excludeLcc; $("#editPremium").checked = !!r.premium;
   editAir.set(r.airlines || []);
-  $("#editMonthChips").hidden = !!r.fixed; $("#editCustom").hidden = true;
-  editing.mode = r.dateFrom ? "custom" : String(r.months);
-  $("#editMonthChips").querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c.dataset.v === editing.mode));
-  $("#editCustom").hidden = editing.mode !== "custom";
-  $("#editFrom").value = r.dateFrom || ""; $("#editTo").value = r.dateTo || "";
-  $("#editCustomBtn").textContent = r.dateFrom ? `${mdw(r.dateFrom)} 到 ${mdw(r.dateTo)} 之間出發` : "選出發日期範圍";
+  $("#editDirect").checked = !!r.direct;
+  const fromD = r.fixed ? "" : r.dateFrom || "", toD = r.fixed ? "" : r.dateTo || "";
+  $("#editFrom").value = fromD; $("#editTo").value = toD;
+  $("#editCustomBtn").textContent = fromD ? `${mdw(fromD)} 到 ${mdw(toD)} 之間出發` : "選出發日期範圍";
+  $("#editFixD").value = r.fixed ? r.fixed.d : ""; $("#editFixR").value = r.fixed ? r.fixed.r || "" : "";
+  $("#editFixedBtn").textContent = r.fixed ? rangeText(r.fixed.d, r.fixed.r, !!r.fixed.r) : "選去回日期";
   editing.holidays = r.holidays || "off";
   $("#editHolChips").querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c.dataset.v === editing.holidays));
-  $("#editStayBox").hidden = r.trip !== "round" || editing.holidays !== "off" || !!r.fixed;
-  $("#editHolChips").hidden = !!r.fixed;
+  setEditMode(r.fixed ? "fixed" : r.dateFrom ? "custom" : String(r.months));
   setAdults("editAdults", r.adults || 1);
   $("#editTargetLabel").textContent = r.dest.tp === "ANY" ? "預算（任何目的地低於這個價格就通知，留空代表不設）" : "目標價（留空代表不設）";
   $("#editStayMin").value = r.stayMin; $("#editStayMax").value = r.stayMax;
@@ -1040,9 +1097,13 @@ $("#editSave").onclick = async () => {
   try {
     const res = await api(`routes/${editing.id}`, { method: "PATCH", body: JSON.stringify({
       target: $("#editTarget").value || null, active: $("#editActive").checked, airlines: editAir.list,
-      months: editing.mode === "custom" ? editing.months : +editing.mode,
+      months: ["custom", "fixed"].includes(editing.mode) ? editing.months : +editing.mode,
       dateFrom: editing.mode === "custom" ? $("#editFrom").value || "x" : null,
       dateTo: editing.mode === "custom" ? $("#editTo").value || "x" : null,
+      fixedDate: editing.mode === "fixed" ? $("#editFixD").value || "x" : null,
+      fixedReturn: editing.mode === "fixed" ? $("#editFixR").value || null : null,
+      trip: editing.mode === "fixed" ? ($("#editFixR").value ? "round" : "oneway") : editing.trip,
+      direct: $("#editDirect").checked,
       stayMin: $("#editStayMin").value, stayMax: $("#editStayMax").value, needBag: $("#editNeedBag").checked,
       excludeLcc: $("#editExcludeLcc").checked, premium: $("#editPremium").checked,
       adults: +$("#editAdults").dataset.v || 1, holidays: editing.holidays,
@@ -1173,12 +1234,23 @@ $("#addCustomBtn").onclick = async () => {
   $("#addFrom").value = v.start; $("#addTo").value = v.end;
   $("#addCustomBtn").textContent = `${mdw(v.start)} 到 ${mdw(v.end)} 之間出發`;
 };
-$("#editCustomBtn").onclick = async () => {
+async function pickEditCustom() {
   const v = await pickRange({ round: true, start: $("#editFrom").value || null, end: $("#editTo").value || null, title: "出發日期範圍", labels: ["從", "到"] });
-  if (!v) return;
+  if (!v) return false;
   $("#editFrom").value = v.start; $("#editTo").value = v.end;
   $("#editCustomBtn").textContent = `${mdw(v.start)} 到 ${mdw(v.end)} 之間出發`;
-};
+  return true;
+}
+async function pickEditFixed() {
+  const round = editing.trip === "round";
+  const v = await pickRange({ round, start: $("#editFixD").value || null, end: $("#editFixR").value || null, title: round ? "選去程和回程" : "選出發日期" });
+  if (!v) return false;
+  $("#editFixD").value = v.start; $("#editFixR").value = v.end || "";
+  $("#editFixedBtn").textContent = rangeText(v.start, v.end, round);
+  return true;
+}
+$("#editCustomBtn").onclick = pickEditCustom;
+$("#editFixedBtn").onclick = pickEditFixed;
 
 // 分享連結 ?k=密鑰：存起來後把網址清乾淨
 try {

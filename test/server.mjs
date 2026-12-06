@@ -28,6 +28,11 @@ const any = await t.addRoute({ dest: { tp: "ANY" }, trip: "round", stayMin: 3, s
 await t.runRoute(any.id, { manual: true });
 clock = new Date();
 t.now = () => clock;
+// 模擬「最近跌價」：布拉格前天 24,000、今天 21,500
+{ const st = await t.getState(b.id); const day = 86400000;
+  st.history.push({ t: new Date(Date.now() - 2 * day).toISOString(), k: "g", p: 24000, d: "2027-02-10", r: "2027-02-18" },
+                  { t: new Date(Date.now() - 3600000).toISOString(), k: "g", p: 21500, d: "2027-02-12", r: "2027-02-20" });
+  await t.saveState(b.id, st); }
 
 const pub = path.resolve("public");
 http.createServer(async (req, res) => {
@@ -36,6 +41,10 @@ http.createServer(async (req, res) => {
     const parts = u.pathname.slice(5).split("/");
     let out;
     if (parts[0] === "state") { out = await t.publicState(); out.config.isOwner = true; }
+    if (parts[0] === "routes" && req.method === "PATCH") {
+      let body = ""; for await (const c of req) body += c;
+      try { out = await t.updateRoute(parts[1], JSON.parse(body)); } catch (e) { res.statusCode = e.status || 500; out = { error: e.message }; }
+    }
     if (parts[0] === "users") out = [{ id: "u1", name: "男友", key: "abc123", routes: 2 }];
     res.setHeader("content-type", "application/json"); res.end(JSON.stringify(out || {})); return;
   }
