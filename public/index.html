@@ -675,19 +675,25 @@ function routeCard(r, s, drop) {
       if (c.dataset.d) {
         const x = JSON.parse(c.dataset.d);
         const on = !!findFav(r, x.date, x.returnDate);
-        const srcTxt = x.src === "g" ? `Google・${ago(x.t).replace("檢查", "查的")}` : "Aviasales 參考價，可能已經買不到";
+        const stayN = x.returnDate ? Math.round((new Date(x.returnDate) - new Date(x.date)) / 86400000) : 0;
+        const srcTxt = x.src === "g" ? `Google・${ago(x.t).replace("檢查", "查的")}` : x.src === "c" ? `Google 日曆價${stayN ? `・停留 ${stayN} 天` : ""}・${ago(x.t).replace("檢查", "查的")}` : "Aviasales 參考價，可能已經買不到";
         tip.innerHTML = `<div class="tiprow"><div><b>${dateLabel(x.date, x.returnDate)}</b><br><span style="font-size:20px;font-weight:800">NT$${fmt(x.price)}</span>
           ${x.level ? `<span class="lvl ${x.level}">${LVL[x.level] || ""}</span>` : ""}<br><span class="m">${srcTxt}${x.airline ? "・" + esc(x.airline) : ""}${r.dest.tp.includes(",") && x.to ? "・飛 " + esc(x.to) : ""}</span></div>
           ${r.fixed ? "" : `<button class="heart" data-heart>${HEART(on)}</button>`}</div>
+          ${x.src === "c" ? `<button class="btn ghost" data-detail style="margin-top:8px;width:100%">看這天的航班、行李和價格高低（1 次額度）</button>` : ""}
           <div class="tiplinks">${x.src === "g" && x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">Google 機票訂票</a>` : ""}<a href="${esc(skyUrl(r, x.date, x.returnDate, x.to))}" target="_blank" rel="noopener">Skyscanner 訂票</a><a href="${esc(skyMonth(r, x.date, x.to))}" target="_blank" rel="noopener">整月價格</a></div>`;
         const hb = tip.querySelector("[data-heart]");
         if (hb) hb.onclick = () => toggleFav(r, { d: x.date, r: x.returnDate || null, p: x.price }, hb);
+        const db = tip.querySelector("[data-detail]");
+        if (db) db.onclick = () => checkDay(r, x.date, x.returnDate, db);
       } else {
         const d = c.dataset.day;
         const ret = r.trip === "round" ? addDaysStr(d, Math.round((r.stayMin + r.stayMax) / 2)) : null;
-        tip.innerHTML = `<div class="tiprow"><div><b>${dateLabel(d, ret)}</b><br><span class="m">這天還沒查過</span></div>
-          <button class="btn primary" data-checkday>用 Google 查這天</button></div><div class="hint">會用 1 次 Google 額度。${r.trip === "round" ? `回程先抓停留 ${Math.round((r.stayMin + r.stayMax) / 2)} 天。` : ""}</div>`;
+        tip.innerHTML = `<div class="tiprow"><div><b>你點了 ${dateLabel(d, ret)}</b><br><span class="m">這天還沒有價格。不按就不會用額度</span></div>
+          <button class="heart" data-tipclose aria-label="關閉">✕</button></div>
+          <button class="btn ghost" data-checkday style="margin-top:8px;width:100%">用 Google 查這天（1 次額度${r.trip === "round" ? `，停留 ${Math.round((r.stayMin + r.stayMax) / 2)} 天` : ""}）</button>`;
         tip.querySelector("[data-checkday]").onclick = (e) => checkDay(r, d, ret, e.currentTarget);
+        tip.querySelector("[data-tipclose]").onclick = () => { tip.innerHTML = ""; c.classList.remove("sel"); };
       }
     });
   }
@@ -816,10 +822,17 @@ function chartData(r, s) {
     .sort((a, b) => b.t.localeCompare(a.t)); // 同一天取最新查到的
   for (const x of extra) if (!seen.has(x.d)) { seen.add(x.d); gl.push(x); }
   const win = r.dateFrom && r.dateTo ? [r.dateFrom, r.dateTo] : null;
+  // Google 日曆：整個範圍每天的價格（同一天多種停留天數取最便宜）
+  const stayOk = (d, rt) => r.trip !== "round" ? !rt : rt && (() => { const n = Math.round((new Date(rt) - new Date(d)) / 86400000); return n >= r.stayMin && n <= r.stayMax; })();
+  for (const c of ((s.cal && s.cal.items) || [])) {
+    if (c.d <= DATA.today || (win && (c.d < win[0] || c.d > win[1])) || !stayOk(c.d, c.r)) continue;
+    const cur = map.get(c.d);
+    if (!cur || cur.src === "a" || (cur.src === "c" && c.p < cur.price)) map.set(c.d, { date: c.d, returnDate: c.r, price: c.p, to: c.to, src: "c", t: c.t });
+  }
   for (const g of gl) {
     if (g.d <= DATA.today || (win && (g.d < win[0] || g.d > win[1]))) continue;
     const cur = map.get(g.d);
-    if (!cur || cur.src === "a" || g.p <= cur.price) map.set(g.d, { date: g.d, returnDate: g.r, price: g.p, airline: g.airline, to: g.to, link: g.url, src: "g", t: g.t, level: g.level });
+    if (!cur || cur.src === "a" || cur.src === "c" || g.p <= cur.price) map.set(g.d, { date: g.d, returnDate: g.r, price: g.p, airline: g.airline, to: g.to, link: g.url, src: "g", t: g.t, level: g.level });
   }
   return { map, showRef };
 }
@@ -853,7 +866,7 @@ function stripHtml(r, s) {
   const multi = r.dest.tp.includes(",");
   const top = sorted.slice(0, 3).map((x) => `<a href="${esc(x.src === "g" && x.link ? x.link : skyUrl(r, x.date, x.returnDate, x.to))}" target="_blank" rel="noopener"><b>NT$${fmt(x.price)}${multi && x.to ? ` <small style="font-weight:600">${esc(x.to)}</small>` : ""}</b>${dateLabel(x.date, x.returnDate)}</a>`).join("");
   return `
-    <div class="section-t"><span>各日期真實價格（${list.length} 天）</span><span>${toggle}</span></div>
+    <div class="section-t"><span>各日期 Google 價格（${list.length} 天）</span><span>${toggle}</span></div>
     ${showRef ? `<div class="hint" style="margin:-4px 0 6px">灰色是 Aviasales 參考價，可能已經買不到。</div>` : ""}
     <div class="kchart"><div class="kin" style="width:${days * COL}px">${cols}</div></div>
     <div class="tip"></div>

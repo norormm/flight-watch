@@ -44,6 +44,21 @@ export function mockFetch(opts = {}) {
       return json({ success: true, data: out });
     }
     if (u.host === "serpapi.com" && u.pathname === "/account.json") return json({ total_searches_left: state.serpLeft });
+    if (u.host === "serpapi.com" && u.searchParams.get("engine") === "google_flights_calendar") {
+      state.serpLeft--;
+      if (!opts.cal) return json({ error: "Google Flights Calendar hasn't returned any results for this query." });
+      // 從 date_range_start 起最多給 60 天（模擬 Google 一次給不完）；第 20 天最便宜
+      const start = u.searchParams.get("date_range_start"), end = u.searchParams.get("date_range_end");
+      const L = +(u.searchParams.get("round_trip_days") || 0);
+      const prices = [];
+      for (let i = 0; i < 60; i++) {
+        const d = new Date(start + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + i);
+        const ds = d.toISOString().slice(0, 10); if (ds > end) break;
+        const r = new Date(d); r.setUTCDate(r.getUTCDate() + L);
+        prices.push({ outbound_date: ds, return_date: L ? r.toISOString().slice(0, 10) : undefined, price: i === 20 ? 2900 + L * 10 : 5000 + (i % 7) * 300 });
+      }
+      return json({ prices });
+    }
     if (u.host === "serpapi.com" && u.searchParams.get("engine") === "google_travel_explore" && !u.searchParams.get("arrival_id")) {
       state.serpLeft--;
       return json({ destinations: [

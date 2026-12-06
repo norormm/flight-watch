@@ -69,7 +69,7 @@ const notes = (mf) => mf.calls.filter((c) => c.url.startsWith("https://ntfy.sh")
   const res = await t.runRoute(r.id, { manual: true });
   assert.ok(res.state.lastScan.byDate.length > 0);
   assert.ok(res.state.lastScan.byDate.every((x) => x.returnDate));
-  const serp = mf.calls.find((c) => c.url.includes("search.json"));
+  const serp = mf.calls.find((c) => c.url.includes("search.json") && c.url.includes("engine=google_flights&"));
   const su = new URL(serp.url);
   assert.equal(su.searchParams.get("type"), "1"); assert.ok(su.searchParams.get("return_date"));
   assert.equal(su.searchParams.get("arrival_id"), "PRG");
@@ -132,7 +132,7 @@ console.log("\nALL TESTS PASSED");
   const tp = mf.calls.filter((c) => c.url.includes("travelpayouts"));
   const dests = new Set(tp.map((c) => new URL(c.url).searchParams.get("destination")));
   assert.deepEqual([...dests].sort(), ["AKL", "CHC", "WLG", "ZQN"]);
-  const g = new URL(mf.calls.find((c) => c.url.includes("search.json")).url);
+  const g = new URL(mf.calls.find((c) => c.url.includes("search.json") && c.url.includes("engine=google_flights&")).url);
   assert.ok(["AKL","CHC","ZQN","WLG"].includes(g.searchParams.get("arrival_id")), "single airport first");
   console.log("multi-airport: tp calls", tp.length, "| log", res.log);
   await assert.rejects(() => t.addRoute({ dest: { name: "x", tp: "AKL,CHC,ZQN,WLG,DUD" } }), /代碼不正確/);
@@ -267,8 +267,8 @@ console.log("BAG OK");
 // 12. 額度不夠時輪流、排程時間限制、連續失敗通知
 {
   const { routineEvery } = await import("../lib/core.mjs");
-  assert.equal(routineEvery({ enabled: true, left: 200 }, 4, "2026-12-05"), 1);
-  assert.equal(routineEvery({ enabled: true, left: 60 }, 10, "2026-12-05"), 6); // 60*0.8/27=1.78/天 → 10 條要 6 天一輪
+  assert.equal(routineEvery({ enabled: true, left: 200 }, 2, "2026-12-05"), 1);
+  assert.equal(routineEvery({ enabled: true, left: 60 }, 10, "2026-12-05"), 12); // 60*0.8/27=1.78/天，每條每次約 2 次 → 10 條要 12 天一輪
   clock = new Date("2026-12-05T07:00:00Z");
   const mf = mockFetch({ serpLeft: 30 }); const t = mk(memStore(), mf);
   const ids = [];
@@ -543,3 +543,32 @@ console.log("NEARBY OK");
   assert.equal(up3.kept, 0); assert.deepEqual((await t.getState(r.id)).history, []);
 }
 console.log("KEEP OK");
+
+// 23. Google 日曆：一次拿整個範圍每天的價格，最便宜那天再用 Google Flights 確認
+{
+  clock = new Date("2026-12-05T07:00:00Z");
+  const mf = mockFetch({ cal: true }); const t = mk(memStore(), mf);
+  const r = await t.addRoute({ dest: "PUS", trip: "round", stayMin: 4, stayMax: 6, months: 6 });
+  const res = await t.runRoute(r.id, { manual: true });
+  const st = res.state;
+  assert.ok(st.cal && st.cal.items.length >= 50, "calendar items stored");
+  const calls = mf.calls.filter((c) => c.url.includes("google_flights_calendar")).map((c) => new URL(c.url));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].searchParams.get("round_trip_days"), "5"); // 先查中間的天數
+  assert.ok(st.cal.cursor && Object.values(st.cal.cursor).some(Boolean), "truncated range continues next time");
+  const cheapDay = st.cal.items.find((x) => x.p === 2950).d;
+  const verified = mf.calls.filter((c) => new URL(c.url).searchParams.get("engine") === "google_flights").map((c) => new URL(c.url).searchParams.get("outbound_date"));
+  assert.ok(verified.includes(cheapDay), "cheapest calendar day verified");
+  console.log("cal log:", res.log);
+  // 隔天例行檢查：換停留天數、從上次查到的地方接著查
+  clock = new Date("2026-12-06T07:00:00Z");
+  await t.runRoute(r.id, { manual: true });
+  const c2 = mf.calls.filter((c) => c.url.includes("google_flights_calendar")).map((c) => new URL(c.url));
+  assert.equal(c2.length, 2); assert.equal(c2[1].searchParams.get("round_trip_days"), "4");
+  // 要託運：排除廉航
+  const r2 = await t.addRoute({ dest: "PUS", trip: "oneway", needBag: true });
+  await t.runRoute(r2.id, { manual: true });
+  const c3 = new URL(mf.calls.filter((c) => c.url.includes("google_flights_calendar")).pop().url);
+  assert.ok(c3.searchParams.get("exclude_airlines").includes("IT")); assert.equal(c3.searchParams.get("type"), "2");
+}
+console.log("CAL OK");

@@ -6,7 +6,7 @@ import { memStore, mockFetch } from "./mock.mjs";
 
 const ENV = { TRAVELPAYOUTS_TOKEN: "t", SERPAPI_KEY: "k", NTFY_TOPIC: "fish-jipiao-demo123" };
 let clock = new Date("2026-11-20T03:00:00Z");
-const store = memStore(); const mf = mockFetch(); mf.state.bagMode = true;
+const store = memStore(); const mf = mockFetch({ cal: true }); mf.state.bagMode = true;
 const t = new Tracker({ store, env: (k) => ENV[k], fetchImpl: mf.f, now: () => clock });
 // 造 15 天的歷史
 const a = await t.addRoute({ dest: "PUS", trip: "oneway" });
