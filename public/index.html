@@ -373,8 +373,16 @@ function gfUrl(r, d, ret, to) {
 function skyUrl(r, d, ret, to) {
   const o = r.origin.gf.split(",")[0].toLowerCase(), a = (to || r.dest.gf.split(",")[0]).toLowerCase();
   const f = (x) => x.slice(2, 4) + x.slice(5, 7) + x.slice(8, 10);
-  return `https://www.skyscanner.com.tw/transport/flights/${o}/${a}/${f(d)}/${ret ? f(ret) + "/" : ""}?adultsv2=1&cabinclass=economy&currency=TWD&locale=zh-TW&market=TW`;
+  return `https://www.skyscanner.com.tw/transport/flights/${o}/${a}/${f(d)}/${ret ? f(ret) + "/" : ""}?adultsv2=${r.adults || 1}&cabinclass=economy&currency=TWD&locale=zh-TW&market=TW`;
 }
+// Skyscanner 整月價格：一個月每天的價格一次看完
+function skyMonth(r, d, to) {
+  const o = r.origin.gf.split(",")[0].toLowerCase(), a = (to || r.dest.gf.split(",")[0]).toLowerCase();
+  const ym = d.slice(2, 4) + d.slice(5, 7);
+  return `https://www.skyscanner.com.tw/transport/flights/${o}/${a}/?adultsv2=${r.adults || 1}&cabinclass=economy&currency=TWD&locale=zh-TW&market=TW&oym=${ym}${r.trip === "round" ? `&iym=${ym}&rtn=1` : "&rtn=0"}`;
+}
+function getPref(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function setPref(k, v) { try { localStorage.setItem(k, v); } catch {} }
 function placeName(code, fallback) {
   const p = PLACES.find((x) => x[1] === code || x[2].split(",").includes(code));
   return p ? { name: p[0], country: p[4] } : { name: fallback || code, country: "" };
@@ -477,16 +485,9 @@ function routeCard(r, s) {
           <div class="price-meta">${dateLabel(g.d, g.r)}${g.hol ? `・<b style="color:var(--accent)">${esc(g.hol)}</b>` : ""}<br><span class="m" style="font-size:12px">Google 確認過最便宜・${ago(g.t).replace("檢查", "查的")}${(r.adults || 1) > 1 ? `・${r.adults} 人總價` : ""}</span>${meta ? `<br><span class="m">${esc(meta)}</span>` : ""}${g.typical ? `<br><span class="m">這天的一般價 NT$${fmt(g.typical[0])}–${fmt(g.typical[1])}</span>` : ""}${g.cheapestAny ? `<br><span class="m">同一天最便宜的是 NT$${fmt(g.cheapestAny.p)}（${esc(g.cheapestAny.airline)}${r.needBag && !r.premium && !r.excludeLcc ? "，託運要另外加購" : ""}），符合你條件的多 NT$${fmt(g.p - g.cheapestAny.p)}</span>` : ""}</div>
         </div>
         <a class="book" href="${esc(g.url)}" target="_blank" rel="noopener">去訂票</a>
-      </div><div class="alt-links">${r.fixed ? "" : `<a href="#" data-fav='${esc(JSON.stringify({ d: g.d, r: g.r || null }))}'>⭐ 收藏這個日期</a>`}<a href="${esc(skyUrl(r, g.d, g.r, g.to))}" target="_blank" rel="noopener">Skyscanner 比價</a></div>${g.advice ? `<span class="advice ${g.advice.kind}">${{ buy: "✅", wait: "⏳", soon: "⚡", hold: "💡" }[g.advice.kind] || ""} ${esc(g.advice.text)}</span>` : ""}${bagHtml(g)}`;
+      </div><div class="alt-links">${r.fixed ? "" : `<a href="#" data-fav='${esc(JSON.stringify({ d: g.d, r: g.r || null }))}'>⭐ 收藏</a>`}<a href="#" data-nearby='${esc(JSON.stringify({ d: g.d, r: g.r || null }))}'>查前後 2 天</a><a href="${esc(skyMonth(r, g.d, g.to))}" target="_blank" rel="noopener">Skyscanner 整月價格</a></div>${g.advice ? `<span class="advice ${g.advice.kind}">${{ buy: "✅", wait: "⏳", soon: "⚡", hold: "💡" }[g.advice.kind] || ""} ${esc(g.advice.text)}</span>` : ""}${bagHtml(g)}`;
   } else if (scanBest) {
-    priceHtml = `
-      <div class="price-row">
-        <div>
-          <div class="price"><small>NT$</small>${fmt(scanBest.price)}</div>
-          <div class="price-meta">${dateLabel(scanBest.date, scanBest.returnDate)}<br><span class="m">Aviasales 快取價，Google 尚未確認</span></div>
-        </div>
-        <a class="book" href="${esc(skyUrl(r, scanBest.date, scanBest.returnDate, scanBest.to))}" target="_blank" rel="noopener">去訂票</a>
-      </div>`;
+    priceHtml = `<div class="price-meta" style="margin:16px 0 4px">還沒有 Google 確認過的價格，系統會自動查；也可以按下方「立即檢查」。</div>`;
   } else {
     priceHtml = `<div class="price-meta" style="margin:16px 0 4px" >還沒有價格資料${s.lastRunAt ? "" : "，按「立即檢查」開始"}</div>`;
   }
@@ -515,6 +516,19 @@ function routeCard(r, s) {
   bindCardButtons(el, r);
   bindHolButtons(el, r);
   el.querySelectorAll(".alt-links [data-fav]").forEach((f) => f.onclick = (e) => { e.preventDefault(); favorite(r, JSON.parse(f.dataset.fav)); });
+  el.querySelectorAll("[data-nearby]").forEach((f) => f.onclick = async (e) => {
+    e.preventDefault();
+    const x = JSON.parse(f.dataset.nearby);
+    if (!confirm("會查出發日前後各 2 天的真實價格，用掉約 4 次 Google 額度。要查嗎？")) return;
+    f.textContent = "查詢中…";
+    try {
+      const res = await api(`routes/${r.id}/nearby`, { method: "POST", body: JSON.stringify({ date: x.d, returnDate: x.r }) });
+      const ok = res.filter((y) => y.p);
+      toast(ok.length ? "查完了：" + ok.map((y) => `${md(y.d)} NT$${fmt(y.p)}`).join("、") : "附近日期都查不到");
+      load();
+    } catch (err) { toast(err.message); f.textContent = "查前後 2 天"; }
+  });
+  el.querySelectorAll(".reftoggle").forEach((a) => a.onclick = (e) => { e.preventDefault(); setPref("showRef", getPref("showRef") === "1" ? "0" : "1"); render(); });
   const sh = el.querySelector("[data-stay]");
   if (sh) sh.onclick = async () => {
     const st = +sh.dataset.stay;
@@ -561,7 +575,7 @@ function holHtml(r, s) {
     const okRet = (rd) => r.trip !== "round" || rd === h.end || rd === prev(h.end);
     const cand = [
       ...(s.gDates || []).filter((x) => okDep(x.d) && okRet(x.r)).map((x) => ({ p: x.p, src: "Google", ago: x.t })),
-      ...((s.lastScan && s.lastScan.byDate) || []).filter((x) => okDep(x.date) && okRet(x.returnDate)).map((x) => ({ p: x.price, src: "參考價" })),
+
     ].sort((a, b) => a.p - b.p)[0];
     const len = Math.round((new Date(h.end) - new Date(h.start)) / 86400000) + 1;
     return `<div class="holrow"><div class="hn"><b>${esc(h.name)}</b><small>${md(h.start)}–${md(h.end)}・${len} 天${h.leave ? `・請 ${h.leave} 天假` : ""}</small></div>
@@ -601,7 +615,7 @@ function stayHintHtml(r, s, cur) {
   if (!alt) return "";
   const curP = cur ? (cur.p || cur.price) : null;
   if (curP && alt.price > curP * 0.95) return "";
-  return `<div class="stayhint">💡 如果停留 <b>${alt.stay} 天</b>，有 <b>NT$${fmt(alt.price)}</b>（${dateLabel(alt.date, alt.returnDate)}），比現在的條件便宜。
+  return `<div class="stayhint">💡 如果停留 <b>${alt.stay} 天</b>，有 <b>NT$${fmt(alt.price)}</b>（${dateLabel(alt.date, alt.returnDate)}），比現在的條件便宜（Aviasales 參考價，可能已變動）。
     <br><button data-stay="${alt.stay}">把 ${alt.stay} 天加進範圍</button></div>`;
 }
 const STAY_PRESETS = [["週末", 2, 3], ["短程", 3, 5], ["一週", 6, 8], ["十天", 9, 12], ["兩週", 12, 16], ["不限", 1, 30]];
@@ -626,8 +640,9 @@ function bagHtml(g) {
 }
 
 function stripHtml(r, s) {
-  // 合併 Aviasales 掃描結果和 Google 查過的日期（Google 的價格比較準，同一天以較低者顯示）
-  const map = new Map(((s.lastScan && s.lastScan.byDate) || []).filter((x) => x.date > DATA.today).map((x) => [x.date, { ...x, src: "a" }]));
+  // 預設只顯示 Google 確認過的真實價格；Aviasales 快取價可能已經買不到，只在打開「參考價」時顯示
+  const showRef = getPref("showRef") === "1";
+  const map = new Map(showRef ? ((s.lastScan && s.lastScan.byDate) || []).filter((x) => x.date > DATA.today).map((x) => [x.date, { ...x, src: "a" }]) : []);
   let gCount = 0;
   for (const g of s.gDates || []) {
     if (g.d <= DATA.today) continue;
@@ -636,7 +651,8 @@ function stripHtml(r, s) {
     if (!cur || g.p <= cur.price) map.set(g.d, { date: g.d, returnDate: g.r, price: g.p, airline: g.airline, to: g.to, link: g.url, src: "g", t: g.t });
   }
   const list = [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
-  if (!list.length) return "";
+  const toggle = `<a href="#" class="reftoggle" style="color:var(--sky);text-decoration:none">${showRef ? "隱藏參考價" : "顯示參考價"}</a>`;
+  if (!list.length) return `<div class="section-t"><span>各日期真實價格</span><span>${toggle}</span></div><div class="hint">還沒有 Google 確認過的其他日期。系統每天會自動查，或按上面的「查前後 2 天」。</div>`;
   const start = r.dateFrom && r.dateFrom > DATA.today ? (() => { const d = new Date(r.dateFrom + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })() : DATA.today;
   const days = r.dateTo ? Math.max(1, Math.round((new Date(r.dateTo) - new Date(start)) / 86400000)) : r.months * 31;
   const prices = list.map((x) => x.price);
@@ -662,8 +678,9 @@ function stripHtml(r, s) {
   const multi = r.dest.tp.includes(",");
   const top = sorted.slice(0, 3).map((x) => `<a href="${esc(x.src === "g" && x.link ? x.link : skyUrl(r, x.date, x.returnDate, x.to))}" target="_blank" rel="noopener"><b>NT$${fmt(x.price)}${multi && x.to ? ` <small style="font-weight:600">${esc(x.to)}</small>` : ""}</b>${dateLabel(x.date, x.returnDate)}</a>`).join("");
   return `
-    <div class="section-t"><span>每天最低價</span><span>點長條看日期・${list.length} 天${gCount ? `・<span style="color:var(--sky)">藍</span>=Google` : ""}・<span style="color:var(--accent)">底色</span>=連假</span></div>
-    ${r.needBag ? `<div class="hint" style="margin:-4px 0 8px">灰色長條是 Aviasales 參考價，已排除廉航，但不確定含不含託運；藍色和上面的大字價格是 Google 確認過含託運的。</div>` : ""}
+    <div class="section-t"><span>各日期真實價格（${list.length} 天）</span><span>${toggle}</span></div>
+    <div class="hint" style="margin:-4px 0 6px">${showRef ? "灰色是 Aviasales 參考價（可能已經買不到），藍色是 Google 確認過的。" : "都是 Google 確認過的價格，點長條看日期。"}淡紅底是連假。</div>
+    ${r.needBag && showRef ? `<div class="hint" style="margin:-4px 0 8px">灰色長條是 Aviasales 參考價，已排除廉航，但不確定含不含託運；藍色和上面的大字價格是 Google 確認過含託運的。</div>` : ""}
     <div class="strip">${bars}</div>
     <div class="strip-axis">${axis.filter((a) => a.pos < 94).map((a) => `<span style="left:${a.pos.toFixed(2)}%">${a.label}</span>`).join("")}</div>
     <div class="tip"></div>

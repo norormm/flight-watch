@@ -38,6 +38,10 @@ export default async (req, context) => {
         const result = await tracker.runRoute(route.id, { manual: true }).catch((e) => ({ error: String(e.message || e) }));
         return Response.json({ route, result });
       }
+      if (req.method === "POST" && id && parts[2] === "nearby") {
+        const b = await req.json();
+        return Response.json(await tracker.checkNearby(id, b.date, b.returnDate));
+      }
       if (req.method === "POST" && id && parts[2] === "check") {
         const b = await req.json();
         return Response.json(await tracker.checkDate(id, b.date, b.returnDate));

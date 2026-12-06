@@ -505,3 +505,17 @@ console.log("SHARE OK");
   assert.ok(rb.state.lastScan.byDate.every((x) => x.airline === "BR"));
 }
 console.log("PREMIUM OK");
+
+// 21. 查前後 2 天
+{
+  clock = new Date("2026-12-05T07:00:00Z");
+  const mf = mockFetch(); const t = mk(memStore(), mf);
+  const r = await t.addRoute({ dest: "PUS", trip: "round", stayMin: 4, stayMax: 4 });
+  await t.runRoute(r.id, { manual: true });
+  const out = await t.checkNearby(r.id, "2027-01-10", "2027-01-14");
+  assert.equal(out.length, 4); assert.deepEqual(out.map((x) => x.d), ["2027-01-08", "2027-01-09", "2027-01-11", "2027-01-12"]);
+  assert.equal(out[0].r, "2027-01-12");
+  const st = await t.getState(r.id);
+  assert.ok(st.gDates.filter((x) => x.how === "手動查詢").length === 4);
+}
+console.log("NEARBY OK");
