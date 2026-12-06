@@ -555,7 +555,8 @@ console.log("KEEP OK");
   const calls = mf.calls.filter((c) => c.url.includes("google_flights_calendar")).map((c) => new URL(c.url));
   assert.equal(calls.length, 1);
   assert.equal(calls[0].searchParams.get("round_trip_days"), "5"); // 先查中間的天數
-  assert.ok(st.cal.cursor && Object.values(st.cal.cursor).some(Boolean), "truncated range continues next time");
+  const end0 = calls[0].searchParams.get("date_range_end"), start0 = calls[0].searchParams.get("date_range_start");
+  assert.ok((new Date(end0) - new Date(start0)) / 86400000 <= 59, "60-day chunk");
   const cheapDay = st.cal.items.find((x) => x.p === 2950).d;
   const verified = mf.calls.filter((c) => new URL(c.url).searchParams.get("engine") === "google_flights").map((c) => new URL(c.url).searchParams.get("outbound_date"));
   assert.ok(verified.includes(cheapDay), "cheapest calendar day verified");
@@ -564,7 +565,8 @@ console.log("KEEP OK");
   clock = new Date("2026-12-06T07:00:00Z");
   await t.runRoute(r.id, { manual: true });
   const c2 = mf.calls.filter((c) => c.url.includes("google_flights_calendar")).map((c) => new URL(c.url));
-  assert.equal(c2.length, 2); assert.equal(c2[1].searchParams.get("round_trip_days"), "4");
+  assert.equal(c2.length, 2); assert.equal(c2[1].searchParams.get("round_trip_days"), "5"); // 同一天數接著查下一段
+  assert.ok(c2[1].searchParams.get("date_range_start") > end0);
   // 要託運：排除廉航
   const r2 = await t.addRoute({ dest: "PUS", trip: "oneway", needBag: true });
   await t.runRoute(r2.id, { manual: true });
