@@ -501,7 +501,7 @@ console.log("SHARE OK");
   const rb = await t.runRoute(b.id, { manual: true });
   assert.equal(rb.state.lastGoogle.p, 5200);
   const q = new URL(mf.calls.filter((c) => c.url.includes("engine=google_flights")).pop().url);
-  assert.ok(q.searchParams.get("include_airlines").includes("BR"));
+  assert.equal(q.searchParams.get("include_airlines"), null); // 精緻航空自己篩，Google 才會給價格判斷
   assert.ok(rb.state.lastScan.byDate.every((x) => x.airline === "BR"));
 }
 console.log("PREMIUM OK");

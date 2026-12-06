@@ -16,12 +16,13 @@ for (let i = 0; i < 15; i++) {
   await t.runRoute(a.id, { manual: true });
   clock = new Date(clock.getTime() + 86400e3);
 }
+for (const [d, gp] of [["2026-12-20", 3600], ["2026-12-24", 4100], ["2027-01-08", 2900], ["2027-01-15", 3300], ["2027-02-05", 5200]]) { mf.state.googlePrice = gp; await t.checkDate(a.id, d, null); }
 mf.state.tpEmpty = true; mf.state.googlePrice = 23800;
 await t.runRoute(b.id, { manual: true });
 mf.state.tpEmpty = false;
 const hol = await t.addRoute({ dest: "TYO", trip: "round", holidays: "leave", adults: 2 });
 await t.runRoute(hol.id, { manual: true });
-const fav = await t.addRoute({ dest: "PUS", fixedDate: "2027-01-05", fixedReturn: "2027-01-09" });
+const fav = await t.addRoute({ dest: "PUS", fixedDate: "2027-01-05", fixedReturn: "2027-01-09", fav: true, savedPrice: 3400 });
 await t.runRoute(fav.id, { manual: true });
 const any = await t.addRoute({ dest: { tp: "ANY" }, trip: "round", stayMin: 3, stayMax: 5, target: 4000 });
 await t.runRoute(any.id, { manual: true });
