@@ -362,10 +362,25 @@ async function api(path, opts = {}) {
 }
 
 function showKeyLogin(wrong) {
-  $("#list").innerHTML = `<div class="empty"><div class="big">🔐</div><p>${wrong ? "密鑰不正確或已失效" : "請輸入你的使用密鑰"}</p>
-    <p style="font-size:13px">如果是朋友分享給你的，直接打開他傳給你的連結就好</p>
-    <div class="row" style="max-width:320px;margin:12px auto 0"><input type="text" id="keyInput" placeholder="密鑰" autocomplete="off" autocapitalize="off"><button class="btn primary" id="keyBtn" style="flex:none">進入</button></div></div>`;
-  $("#keyBtn").onclick = () => { const k = $("#keyInput").value.trim(); if (k) { setKey(k); load(); } };
+  $("#list").innerHTML = `<div class="empty"><div class="big">🔐</div><p>${wrong ? "<b>這個連結或密鑰沒辦法登入</b>" : "請打開分享給你的連結"}</p>
+    <p style="font-size:13px;line-height:1.7">把朋友傳給你的<b>整個連結</b>（網址最後有 <code>?k=</code>）貼在下面，或直接點那個連結打開。<br>如果連結被刪除了，請對方重新分享一次。</p>
+    <div class="row" style="max-width:340px;margin:12px auto 0"><input type="text" id="keyInput" placeholder="貼上分享連結" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn primary" id="keyBtn" style="flex:none">進入</button></div>
+    <p id="keyMsg" style="font-size:13px;color:var(--accent);min-height:1.4em;margin-top:8px"></p></div>`;
+  $("#keyBtn").onclick = async () => {
+    let k = $("#keyInput").value.trim();
+    const m = k.match(/[?&]k=([a-z0-9]+)/i); if (m) k = m[1]; // 貼整個連結也可以
+    if (!k) return;
+    // 貼成 Google 查詢金鑰（SerpApi，很長一串）：那是登入後到設定裡貼的
+    if (/^[a-f0-9]{40,}$/i.test(k)) { $("#keyMsg").textContent = "這是 Google 查詢金鑰（SerpApi），要先用分享連結登入，再到右上角設定貼上它。"; return; }
+    $("#keyBtn").disabled = true; $("#keyMsg").textContent = "登入中…";
+    setKey(k); keepKeyInUrl();
+    await load();
+    if ($("#keyMsg")) { $("#keyBtn").disabled = false; $("#keyMsg").textContent = "這個連結沒辦法登入，可能已被刪除，請對方重新分享。"; }
+  };
+}
+// 網址保留密鑰：加到主畫面時才會帶著，主畫面打開不用重新輸入
+function keepKeyInUrl() {
+  try { const k = getKey(); if (k && new URLSearchParams(location.search).get("k") !== k) history.replaceState(null, "", location.pathname + "?k=" + encodeURIComponent(k)); } catch {}
 }
 function showRelogin() {
   // 第一次遇到先自動重新整理：Safari 還登入著 Netlify 時，會自動換到新的登入狀態
@@ -1349,7 +1364,8 @@ $("#editFixedBtn").onclick = pickEditFixed;
 // 分享連結 ?k=密鑰：存起來後把網址清乾淨
 try {
   const k = new URLSearchParams(location.search).get("k");
-  if (k) { setKey(k); history.replaceState(null, "", location.pathname); }
+  if (k) setKey(k);
+  keepKeyInUrl();
 } catch {}
 load();
 setInterval(() => { if (document.visibilityState === "visible") load(); }, 5 * 60 * 1000);
