@@ -574,3 +574,20 @@ console.log("KEEP OK");
   assert.ok(c3.searchParams.get("exclude_airlines").includes("IT")); assert.equal(c3.searchParams.get("type"), "2");
 }
 console.log("CAL OK");
+
+// 24. 從全球追蹤：帶入 Google 價格、首爾城市代碼換成機場
+{
+  clock = new Date("2026-12-07T02:00:00Z");
+  const mf = mockFetch({ cal: true }); const t = mk(memStore(), mf);
+  const r = await t.addRoute({ dest: { name: "首爾", tp: "SEL", gf: "SEL" }, trip: "round", stayMin: 6, stayMax: 8,
+    seed: { src: "g", price: 6209, date: "2027-05-10", returnDate: "2027-05-16", airline: "台灣虎航", url: "https://www.google.com/travel/flights?x" } });
+  assert.equal(r.dest.gf, "ICN,GMP"); assert.equal(r.seeded, true);
+  const st = await t.getState(r.id);
+  assert.equal(st.bestGoogle.p, 6209); assert.equal(st.lowGoogle.p, 6209); assert.equal(st.gDates.length, 1);
+  const n0 = mf.calls.length;
+  assert.equal(n0, 0, "no queries when seeded");
+  // 參考價不帶入
+  const r2 = await t.addRoute({ dest: "PUS", seed: { src: "a", price: 3000, date: "2027-01-10" } });
+  assert.ok(!r2.seeded);
+}
+console.log("SEED OK");

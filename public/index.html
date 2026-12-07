@@ -571,11 +571,14 @@ function anywhereCard(r, s, drop) {
   el.querySelectorAll("[data-track]").forEach((b) => b.onclick = async () => {
     const x = list[+b.dataset.track];
     const pn = placeName(x.code, x.name);
+    // 對照表有的城市用它的機場清單（例如首爾 SEL → 仁川、金浦），Google 才查得到
+    const pl = PLACES.find((p) => p[1] === x.code || p[2].split(",").includes(x.code));
     b.disabled = true; b.textContent = "新增中…";
     try {
       await api("routes", { method: "POST", body: JSON.stringify({
-        origin: r.origin.key || r.origin.tp, dest: { name: pn.name, tp: x.code, gf: x.code }, trip: r.trip, stayMin: r.stayMin, stayMax: r.stayMax,
+        origin: r.origin.key || r.origin.tp, dest: pl ? { name: pl[0], tp: pl[1], gf: pl[2] } : { name: pn.name, tp: x.code, gf: x.code }, trip: r.trip, stayMin: r.stayMin, stayMax: r.stayMax,
         months: r.months, dateFrom: r.dateFrom, dateTo: r.dateTo, direct: r.direct, needBag: r.needBag, airlines: r.airlines, adults: r.adults, holidays: r.holidays, excludeLcc: r.excludeLcc, premium: r.premium,
+        seed: { src: x.src, price: x.price, date: x.date, returnDate: x.returnDate, airline: x.airline, stops: x.stops, url: x.url },
       }) });
       toast(`已開始追蹤 ${pn.name}`); load();
     } catch (e) { toast(e.message); b.disabled = false; b.textContent = "追蹤"; }

@@ -34,8 +34,8 @@ export default async (req, context) => {
       const id = parts[1];
       if (req.method === "POST" && !id) {
         const route = await tracker.addRoute(await req.json());
-        // 新增後馬上檢查一次
-        const result = await tracker.runRoute(route.id, { manual: true }).catch((e) => ({ error: String(e.message || e) }));
+        // 新增後馬上檢查一次（從全球帶入價格的就不用，等每天的例行檢查）
+        const result = route.seeded ? { log: [] } : await tracker.runRoute(route.id, { manual: true }).catch((e) => ({ error: String(e.message || e) }));
         return Response.json({ route, result });
       }
       if (req.method === "POST" && id && parts[2] === "nearby") {
