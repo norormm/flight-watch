@@ -478,6 +478,7 @@ console.log("FIXED OK");
   assert.equal((await userForKey(store, env, bf.key)).id, bf.id);
   assert.equal(await userForKey(store, env, "nope"), null);
   const me = new Tracker({ store, env, fetchImpl: mf.f, now: () => clock });
+  bf.serpKey = "f".repeat(64); // 他自己的金鑰
   const him = new Tracker({ store, env, fetchImpl: mf.f, now: () => clock, user: bf });
   await me.addRoute({ dest: "PUS" });
   const hr = await him.addRoute({ dest: "TYO" });
@@ -596,3 +597,41 @@ console.log("CAL OK");
   assert.ok(!r2.seeded);
 }
 console.log("SEED OK");
+
+// 25. 金鑰：朋友用自己的、擁有者主要用完換備用
+{
+  clock = new Date("2026-12-07T03:00:00Z");
+  const { createUser, listUsers } = await import("../lib/core.mjs");
+  const mf = mockFetch({ cal: true });
+  const acct = { main: 0, backup: 120, friend: 250 };
+  const base = mf.f;
+  const f = async (url, o) => {
+    const u = new URL(url);
+    if (u.pathname === "/account.json") {
+      const k = u.searchParams.get("api_key");
+      const name = k === "k" ? "main" : k.startsWith("b") ? "backup" : k.startsWith("f") ? "friend" : null;
+      if (!name) return new Response(JSON.stringify({ error: "Invalid API key." }));
+      return new Response(JSON.stringify({ searches_per_month: 250, total_searches_left: acct[name] }));
+    }
+    return base(url, o);
+  };
+  const store = memStore();
+  const owner = new Tracker({ store, env: (k) => ENV[k], fetchImpl: f, now: () => clock });
+  await owner.setKey("b".repeat(64));
+  const b1 = await owner.serpBudget();
+  assert.equal(b1.keyNo, 2); assert.equal(b1.left, 120);
+  await assert.rejects(owner.setKey("c".repeat(64)), /無效/);
+  const u = await createUser(store, "男友");
+  const friend = new Tracker({ store, env: (k) => ENV[k], fetchImpl: f, now: () => clock, user: u });
+  assert.equal((await friend.serpBudget()).enabled, false, "friend without key: no Google");
+  await friend.setKey("f".repeat(64));
+  const fu = (await listUsers(store)).find((x) => x.id === u.id);
+  const friend2 = new Tracker({ store, env: (k) => ENV[k], fetchImpl: f, now: () => clock, user: fu });
+  assert.equal((await friend2.serpBudget()).left, 250);
+  assert.equal(await friend2.serpKey(), "f".repeat(64));
+  // 移除備用（只給後 4 碼）
+  await owner.setKey("••••bbbb", { remove: true });
+  owner._key = undefined;
+  assert.deepEqual((await owner.keyInfo()).backups, []);
+}
+console.log("KEYS OK");

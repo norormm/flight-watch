@@ -20,12 +20,18 @@ export default async (req, context) => {
     if (req.method === "GET" && parts[0] === "state") {
       return Response.json(await tracker.publicState());
     }
+    // 自己的 SerpApi 金鑰（朋友：自己的額度；擁有者：備用金鑰，主要的用完自動換）
+    if (parts[0] === "key") {
+      const b = await req.json().catch(() => ({}));
+      if (req.method === "POST") return Response.json(await tracker.setKey(b.key));
+      if (req.method === "DELETE") return Response.json(await tracker.setKey(b.key, { remove: true }));
+    }
     if (parts[0] === "users") {
       ownerOnly();
       if (req.method === "GET") {
         const users = await listUsers(store);
         const counts = await Promise.all(users.map(async (u) => ((await store.get(`routes:${u.id}`, { type: "json" })) || []).length));
-        return Response.json(users.map((u, i) => ({ ...u, routes: counts[i] })));
+        return Response.json(users.map((u, i) => ({ ...u, serpKey: u.serpKey ? "••••" + u.serpKey.slice(-4) : "", routes: counts[i] })));
       }
       if (req.method === "POST") return Response.json(await createUser(store, (await req.json()).name));
       if (req.method === "DELETE" && parts[1]) { await deleteUser(store, parts[1]); return Response.json({ ok: true }); }

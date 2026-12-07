@@ -273,6 +273,7 @@
 <dialog id="setDlg"><div class="sheet">
   <h2>推播通知</h2>
   <div id="ntfyBox"></div>
+  <div id="keyBox"></div>
   <div id="shareBox"></div>
   <div class="actions">
     <button type="button" class="btn ghost" id="setClose">關閉</button>
@@ -408,11 +409,13 @@ function render() {
   if (!config.isOwner && config.userName) $(".sub").textContent = `嗨 ${config.userName}・自動檢查・跌到歷史新低就推播`;
   const n = [];
   if (!config.hasTravelpayouts) n.push("還沒設定 <b>Aviasales 金鑰</b>，暫時無法掃描所有日期。");
-  if (!config.hasSerpapi) n.push("還沒設定 <b>Google Flights（SerpApi）金鑰</b>，目前只能用 Aviasales 的快取價格提醒。");
+  if (!config.hasSerpapi) n.push(config.isOwner ? "還沒設定 <b>Google Flights（SerpApi）金鑰</b>，目前只能用 Aviasales 的快取價格提醒。"
+    : `還沒設定你自己的 <b>Google 查詢金鑰</b>，現在只有 Aviasales 參考價。<a href="#" onclick="$('#settingsBtn').click();return false">到設定貼上金鑰</a>（免費申請，步驟在設定裡）。`);
   if (!config.ntfyTopic) n.push("還沒設定推播頻道，跌價時不會通知你。");
   $("#notices").innerHTML = n.map((x) => `<div class="notice">${x}</div>`).join("");
   $("#budget").innerHTML = budget && budget.enabled
     ? `<span class="pill">Google 查詢・本月已用 ${budget.used} / ${budget.total} 次</span><span class="pill">剩 ${budget.left} 次</span>` +
+      (budget.keyCount > 1 ? `<span class="pill">使用第 ${budget.keyNo} 組金鑰（共 ${budget.keyCount} 組）</span>` : "") +
       (budget.every > 1 && budget.every < 99 ? `<span class="pill" style="color:#8a5a12;background:var(--warn-soft);border-color:transparent">航線多，Google 每 ${budget.every} 天輪流確認</span>` : "")
     : "";
   if (!routes.length) {
@@ -1148,22 +1151,52 @@ $("#settingsBtn").onclick = () => {
     <p style="line-height:1.7;margin:0">3. 允許通知。之後跌到歷史新低或達到目標價時，手機會直接跳出提醒，點一下就會打開訂票頁。</p>
     <p class="hint">頻道名稱就像密碼，不要分享給別人。</p>` : `<p>還沒有設定推播頻道（NTFY_TOPIC）。</p>`;
   $("#shareBox").innerHTML = DATA && DATA.config.isOwner ? `<h2 style="margin:22px 0 6px;font-size:18px">分享給朋友</h2>
-    <p class="hint" style="margin-top:0">每個人有自己的航線清單和推播頻道，彼此看不到。Google 查詢額度大家共用。</p>
+    <p class="hint" style="margin-top:0">每個人有自己的航線清單、推播頻道和 Google 查詢金鑰，彼此看不到，也不會用到你的額度。對方打開連結後，到設定貼上他自己的金鑰。</p>
     <div id="userList"><div class="hint">載入中…</div></div>
     <div class="row" style="margin-top:10px"><input type="text" id="newUserName" placeholder="名字，例如：男友" maxlength="20"><button type="button" class="btn primary" id="addUserBtn" style="flex:none">產生分享連結</button></div>` : "";
   if (DATA && DATA.config.isOwner) { loadUsers(); $("#addUserBtn").onclick = addUser; }
+  renderKeyBox();
   $("#setDlg").showModal();
 };
+// ---------- Google 查詢金鑰（SerpApi） ----------
+const KEY_STEPS = `<ol style="line-height:1.8;padding-left:20px;margin:6px 0">
+  <li>打開 <a href="https://serpapi.com/users/sign_up" target="_blank" rel="noopener">serpapi.com 註冊頁</a>，用 email 註冊（或 Google 帳號登入），選免費方案（每月 250 次）</li>
+  <li>到信箱收確認信、點連結；如果要求手機驗證就照著做</li>
+  <li>登入後到 <a href="https://serpapi.com/manage-api-key" target="_blank" rel="noopener">Api Key 頁面</a>，把那一長串英數字整串複製</li>
+  <li>貼到下面的欄位，按「儲存」</li></ol>`;
+function renderKeyBox() {
+  const ki = (DATA && DATA.config.keyInfo) || {};
+  const own = DATA && DATA.config.isOwner;
+  const list = own ? (ki.backups || []) : (ki.own ? [ki.own] : []);
+  $("#keyBox").innerHTML = `<h2 style="margin:22px 0 6px;font-size:18px">${own ? "備用 Google 查詢金鑰" : "你的 Google 查詢金鑰"}</h2>
+    <p class="hint" style="margin-top:0">${own ? `主要金鑰（${esc(ki.main || "未設定")}）這個月用完後，會自動換成下面的備用金鑰，資料都不受影響。` : "用你自己的 SerpApi 免費帳號，額度只有你在用。"}</p>
+    ${list.map((m) => `<div class="holrow"><div class="hn"><b>${esc(m)}</b><small>${own ? "備用" : "使用中"}</small></div><button data-delkey="${esc(m)}" style="color:var(--accent)">移除</button></div>`).join("")}
+    <details ${list.length ? "" : "open"}><summary style="cursor:pointer;color:var(--sky);font-size:14px;margin:6px 0">怎麼申請金鑰 ▾</summary>${KEY_STEPS}</details>
+    <div class="row" style="margin-top:8px"><input type="text" id="keyInput" placeholder="貼上 SerpApi 金鑰" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="btn primary" id="keySave" style="flex:none">儲存</button></div>`;
+  $("#keySave").onclick = async () => {
+    const key = $("#keyInput").value.trim();
+    if (!key) return toast("請先貼上金鑰");
+    $("#keySave").disabled = true; $("#keySave").textContent = "確認中…";
+    try { DATA.config.keyInfo = await api("key", { method: "POST", body: JSON.stringify({ key }) }); toast("金鑰有效，已儲存"); DATA.config.hasSerpapi = true; renderKeyBox(); load(); }
+    catch (e) { toast(e.message); $("#keySave").disabled = false; $("#keySave").textContent = "儲存"; }
+  };
+  $("#keyBox").querySelectorAll("[data-delkey]").forEach((b) => b.onclick = async () => {
+    if (!confirm("確定移除這組金鑰？")) return;
+    // 只知道後 4 碼：請伺服器依後 4 碼刪
+    try { DATA.config.keyInfo = await api("key", { method: "DELETE", body: JSON.stringify({ key: b.dataset.delkey }) }); toast("已移除"); renderKeyBox(); load(); }
+    catch (e) { toast(e.message); }
+  });
+}
 async function loadUsers() {
   try {
     const users = await api("users");
     $("#userList").innerHTML = users.length ? users.map((u) => {
       const link = location.origin + "/?k=" + u.key;
-      return `<div class="holrow"><div class="hn"><b>${esc(u.name)}</b><small>${u.routes} 條航線</small></div>
+      return `<div class="holrow"><div class="hn"><b>${esc(u.name)}</b><small>${u.routes} 條航線・${u.serpKey ? "已設定自己的金鑰" : "還沒設定金鑰"}</small></div>
         <button data-copy="${esc(link)}">複製連結</button><button data-deluser="${u.id}" style="color:var(--accent)">刪除</button></div>`;
     }).join("") : `<div class="hint">還沒有分享給任何人。</div>`;
     $("#userList").querySelectorAll("[data-copy]").forEach((b) => b.onclick = async () => {
-      const text = `機票最低價追蹤（給你的專屬連結，不要給別人）：\n${b.dataset.copy}\n\n打開後到右上角齒輪，照著步驟裝 ntfy 收推播。`;
+      const text = `機票最低價追蹤（給你的專屬連結，不要給別人）：\n${b.dataset.copy}\n\n打開後到右上角齒輪：\n1. 照著步驟申請自己的 SerpApi 免費金鑰並貼上\n2. 照著步驟裝 ntfy 收推播`;
       try { await navigator.clipboard.writeText(text); toast("已複製，貼到 LINE 傳給他就好"); }
       catch { prompt("複製這段文字傳給他", text); }
     });
