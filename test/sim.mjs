@@ -635,3 +635,26 @@ console.log("SEED OK");
   assert.deepEqual((await owner.keyInfo()).backups, []);
 }
 console.log("KEYS OK");
+
+// 26. 日曆找到最便宜日期但沒時間細查 → 下一輪自動補查
+{
+  clock = new Date("2026-12-07T04:00:00Z");
+  const mf = mockFetch({ cal: true });
+  const slow = { f: async (url, o) => { if (url.includes("google_flights_calendar")) await new Promise((r) => setTimeout(r, 4500)); return mf.f(url, o); } };
+  const t = new Tracker({ store: memStore(), env: (k) => ENV[k], fetchImpl: slow.f, now: () => clock });
+  const r = await t.addRoute({ dest: "PUS", trip: "round", stayMin: 4, stayMax: 6 });
+  // 時限很緊：日曆有做（4.5 秒）、細查來不及
+  const res = await t.runRoute(r.id, { manual: true, deadline: Date.now() + 14000 });
+  const st = res.state;
+  assert.ok(st.cal.items.length > 0);
+  assert.ok(st.calPending, "pending detail check recorded");
+  // 下一輪排程：補查那天
+  clock = new Date("2026-12-07T04:20:00Z");
+  const before = mf.calls.filter((c) => c.url.includes("engine=google_flights&")).length;
+  await t.runScheduled();
+  const vs = mf.calls.filter((c) => c.url.includes("engine=google_flights&")).slice(before).map((c) => new URL(c.url).searchParams.get("outbound_date"));
+  assert.ok(vs.includes(st.calPending.d), "follow-up verifies pending date");
+  const st2 = await t.getState(r.id);
+  assert.equal(st2.calPending, null); assert.ok(st2.lastGoogle);
+}
+console.log("PENDING OK");

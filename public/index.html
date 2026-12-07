@@ -448,6 +448,17 @@ function render() {
   if (!$("#list").children.length) $("#list").innerHTML = `<div class="empty"><p>${filter === "drop" ? "最近 7 天沒有航線跌價" : "沒有符合的航線"}</p></div>`;
 }
 
+// 日曆裡符合目前條件、最便宜的一天
+function calBestOf(r, s) {
+  const items = ((s.cal && s.cal.items) || []).filter((c) => {
+    if (c.d <= DATA.today || (r.dateFrom && (c.d < r.dateFrom || c.d > r.dateTo))) return false;
+    if (r.trip !== "round") return !c.r;
+    if (!c.r) return false;
+    const n = Math.round((new Date(c.r) - new Date(c.d)) / 86400000);
+    return n >= r.stayMin && n <= r.stayMax;
+  });
+  return items.length ? items.reduce((m, x) => (x.p < m.p ? x : m)) : null;
+}
 let listFilter = "all"; // 每次打開都從「全部」開始
 // 最近 7 天有沒有跌價：Google 真實價格比之前查到的都低（第一筆不算）
 function dropOf(r, s) {
@@ -616,6 +627,18 @@ function routeCard(r, s, drop) {
         </div>
         <a class="book" href="${esc(g.url)}" target="_blank" rel="noopener">去訂票</a>
       </div><div class="alt-links">${r.fixed ? "" : `<a href="#" data-pickday>📅 查某一天</a>`}<a href="#" data-nearby='${esc(JSON.stringify({ d: g.d, r: g.r || null }))}'>查前後 2 天</a><a href="${esc(skyMonth(r, g.d, g.to))}" target="_blank" rel="noopener">Skyscanner 整月價格</a></div>${g.advice ? `<span class="advice ${g.advice.kind}">${{ buy: "✅", wait: "⏳", soon: "⚡", hold: "💡" }[g.advice.kind] || ""} ${esc(g.advice.text)}</span>` : ""}${bagHtml(g)}`;
+  } else if (calBestOf(r, s)) {
+    // 日曆已經有 Google 價格，只是航班細節還沒查：先顯示價格
+    const c = calBestOf(r, s);
+    priceHtml = `
+      <div class="price-row">
+        <div>
+          <div class="price"><small>NT$</small>${fmt(c.p)}</div>
+          <div class="price-meta">${dateLabel(c.d, c.r)}</div>
+          <div class="price-meta" style="margin-top:2px"><span class="m" style="font-size:12px">Google 價格日曆・${ago(c.t).replace("檢查", "查的")}</span><br><span class="m">航空公司、行李和價格高低稍後會自動補上</span></div>
+        </div>
+        <a class="book" href="${esc(skyUrl(r, c.d, c.r, c.to))}" target="_blank" rel="noopener">去訂票</a>
+      </div>`;
   } else if (scanBest) {
     priceHtml = `<div class="price-meta" style="margin:16px 0 4px">還沒有 Google 確認過的價格，系統會自動查；也可以按下方「立即檢查」。</div>`;
   } else {
