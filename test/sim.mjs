@@ -28,7 +28,12 @@ const notes = (mf) => mf.calls.filter((c) => c.url.startsWith("https://ntfy.sh")
   const serpBefore = mf.calls.filter((c) => c.url.includes("search.json")).length;
   await t.runScheduled();
   const serpAfter = mf.calls.filter((c) => c.url.includes("search.json")).length;
-  assert.equal(serpAfter, serpBefore, "no extra google call same day without new low");
+  // Aviasales 有比 Google 確認價更便宜的日期 → 最多多查 1 次；同一天再跑就不再查
+  assert.ok(serpAfter - serpBefore <= 1, "at most one extra check for a cheaper Aviasales date");
+  clock = new Date(clock.getTime() + 1 * 3600e3);
+  const serp2 = mf.calls.filter((c) => c.url.includes("search.json")).length;
+  await t.runScheduled();
+  assert.equal(mf.calls.filter((c) => c.url.includes("search.json")).length, serp2, "no repeat same day");
 
   // 掃描出現新低 → 觸發 Google 確認 → 若 Google 也新低 → 通知
   mf.state.tpBase = 3000; mf.state.googlePrice = 3600;

@@ -630,7 +630,7 @@ function routeCard(r, s, drop) {
     ${r.fixed ? "" : holHtml(r, s)}
     ${s.lastError ? `<div class="log" style="color:var(--accent)">${esc(s.lastError)}</div>` : ""}
     <details class="hols"><summary>價格走勢與檢查紀錄 ▾</summary>${trendHtml(s)}${s.lastLog && s.lastLog.length ? `<div class="log">${s.lastLog.map(esc).join("<br>")}</div>` : ""}</details>
-    <div class="foot"><span>${ago(s.lastRunAt)}</span><button class="btn ghost" data-act="run">立即檢查</button></div>`;
+    <div class="foot"><span>${s.lastGoogle && s.lastGoogle.t ? `Google ${ago(s.lastGoogle.t).replace("檢查", "查")}・參考價 ${ago(s.lastRunAt).replace("檢查", "掃描")}` : ago(s.lastRunAt)}</span><button class="btn ghost" data-act="run">立即檢查</button></div>`;
 
   bindCardButtons(el, r);
   bindHolButtons(el, r);
