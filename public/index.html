@@ -380,6 +380,10 @@ function showRelogin() {
 }
 function toast(msg, ms = 2600) {
   const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  // 有視窗打開時，提示要放進視窗裡才看得到（視窗會蓋住頁面上的東西）
+  const dlgs = [...document.querySelectorAll("dialog[open]")];
+  const host = dlgs.length ? dlgs[dlgs.length - 1] : document.body;
+  if (t.parentNode !== host) host.appendChild(t);
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), ms);
 }
 function md(d) { const [, m, dd] = d.split("-"); return `${+m}/${+dd}`; }
@@ -1171,7 +1175,7 @@ function renderKeyBox() {
   $("#keyBox").innerHTML = `<h2 style="margin:22px 0 6px;font-size:18px">${own ? "備用 Google 查詢金鑰" : "你的 Google 查詢金鑰"}</h2>
     <p class="hint" style="margin-top:0">${own ? `主要金鑰（${esc(ki.main || "未設定")}）這個月用完後，會自動換成下面的備用金鑰，資料都不受影響。` : "用你自己的 SerpApi 免費帳號，額度只有你在用。"}</p>
     ${list.map((m) => `<div class="holrow"><div class="hn"><b>${esc(m)}</b><small>${own ? "備用" : "使用中"}</small></div><button data-delkey="${esc(m)}" style="color:var(--accent)">移除</button></div>`).join("")}
-    <details ${list.length ? "" : "open"}><summary style="cursor:pointer;color:var(--sky);font-size:14px;margin:6px 0">怎麼申請金鑰 ▾</summary>${KEY_STEPS}</details>
+    <details ${list.length || own ? "" : "open"}><summary style="cursor:pointer;color:var(--sky);font-size:14px;margin:6px 0">怎麼申請金鑰 ▾</summary>${KEY_STEPS}</details>
     <div class="row" style="margin-top:8px"><input type="text" id="keyInput" placeholder="貼上 SerpApi 金鑰" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="btn primary" id="keySave" style="flex:none">儲存</button></div>`;
   $("#keySave").onclick = async () => {
     const key = $("#keyInput").value.trim();
@@ -1193,12 +1197,25 @@ async function loadUsers() {
     $("#userList").innerHTML = users.length ? users.map((u) => {
       const link = location.origin + "/?k=" + u.key;
       return `<div class="holrow"><div class="hn"><b>${esc(u.name)}</b><small>${u.routes} 條航線・${u.serpKey ? "已設定自己的金鑰" : "還沒設定金鑰"}</small></div>
-        <button data-copy="${esc(link)}">複製連結</button><button data-deluser="${u.id}" style="color:var(--accent)">刪除</button></div>`;
+        ${navigator.share ? `<button data-share="${esc(link)}">傳給他</button>` : ""}<button data-copy="${esc(link)}">複製</button><button data-deluser="${u.id}" style="color:var(--accent)">刪除</button></div>`;
     }).join("") : `<div class="hint">還沒有分享給任何人。</div>`;
+    const shareText = (link) => `機票最低價追蹤（給你的專屬連結，不要給別人）：\n${link}\n\n打開後到右上角齒輪：\n1. 照著步驟申請自己的 SerpApi 免費金鑰並貼上\n2. 照著步驟裝 ntfy 收推播`;
+    // 傳給他：叫出手機的分享選單，直接選 LINE
+    $("#userList").querySelectorAll("[data-share]").forEach((b) => b.onclick = async () => {
+      try { await navigator.share({ text: shareText(b.dataset.share) }); } catch { /* 取消分享 */ }
+    });
     $("#userList").querySelectorAll("[data-copy]").forEach((b) => b.onclick = async () => {
-      const text = `機票最低價追蹤（給你的專屬連結，不要給別人）：\n${b.dataset.copy}\n\n打開後到右上角齒輪：\n1. 照著步驟申請自己的 SerpApi 免費金鑰並貼上\n2. 照著步驟裝 ntfy 收推播`;
-      try { await navigator.clipboard.writeText(text); toast("已複製，貼到 LINE 傳給他就好"); }
-      catch { prompt("複製這段文字傳給他", text); }
+      const text = shareText(b.dataset.copy);
+      let ok = false;
+      try { await navigator.clipboard.writeText(text); ok = true; } catch {
+        // 舊方法：暫時放進文字框選取後複製
+        const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        b.closest("dialog").appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+        try { ok = document.execCommand("copy"); } catch { ok = false; }
+        ta.remove();
+      }
+      if (ok) { b.textContent = "已複製 ✓"; setTimeout(() => (b.textContent = "複製"), 2000); toast("已複製，貼到 LINE 傳給他就好"); }
+      else prompt("複製這段文字傳給他", text);
     });
     $("#userList").querySelectorAll("[data-deluser]").forEach((b) => b.onclick = async () => {
       if (!confirm("刪除後他的連結會失效，他的航線也會一起刪除。確定嗎？")) return;
